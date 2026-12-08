@@ -160,6 +160,7 @@ func dropDisabledCompositePodGroupTemplatesFields(templates, oldTemplates []sche
 			}
 		}
 		dropDisabledCompositePodGroupTemplatesFields(cpgTemplates, oldCpgTemplates)
+		dropDisabledTopologyChildPlacementFields(template, oldTemplate)
 
 		var pgTemplates, oldPgTemplates []scheduling.PodGroupTemplate
 		pgTemplates = template.PodGroupTemplates
@@ -186,6 +187,41 @@ func dropDisabledDRAWorkloadResourceClaimsFields(template, oldTemplate *scheduli
 		return
 	}
 	template.ResourceClaims = nil
+}
+
+// dropDisabledTopologyChildPlacementFields removes child placement settings from the
+// CompositePodGroupTemplate when the TopologyChildPlacement feature gate is disabled and
+// the old template did not use them. A Children constraint is removed as a whole: clearing
+// only scope would turn it into a Self constraint and co-locate all children in one domain.
+func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.CompositePodGroupTemplate) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldTemplate) {
+		return
+	}
+	if template.SchedulingConstraints == nil {
+		return
+	}
+	kept := template.SchedulingConstraints.Topology[:0]
+	for _, c := range template.SchedulingConstraints.Topology {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			continue
+		}
+		c.Scope = nil
+		c.MaxGroupsPerDomain = nil
+		kept = append(kept, c)
+	}
+	template.SchedulingConstraints.Topology = kept
+}
+
+func topologyChildPlacementInUse(template *scheduling.CompositePodGroupTemplate) bool {
+	if template == nil || template.SchedulingConstraints == nil {
+		return false
+	}
+	for _, c := range template.SchedulingConstraints.Topology {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func schedulingConstraintsInUse(pgt *scheduling.PodGroupTemplate) bool {

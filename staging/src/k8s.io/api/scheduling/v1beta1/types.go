@@ -853,7 +853,44 @@ type TopologyConstraint struct {
 	// +k8s:required
 	// +k8s:format=k8s-label-key
 	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
+
+	// scope selects what the constraint applies to.
+	// Self: all pods of this group are placed in a single domain of key.
+	// Children: limits how many direct children of this CompositePodGroup
+	// may have pods in the same domain of key. Only valid on a CompositePodGroup.
+	// Defaults to Self when unset.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	// +k8s:optional
+	Scope *TopologyConstraintScope `json:"scope,omitempty" protobuf:"bytes,2,opt,name=scope,casttype=TopologyConstraintScope"`
+
+	// maxGroupsPerDomain is the maximum number of direct children of this
+	// CompositePodGroup that may have pods in the same domain of key.
+	// 1 places each child in a domain of its own.
+	// Required when scope is Children, forbidden otherwise.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	// +k8s:optional
+	// +k8s:minimum=1
+	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxGroupsPerDomain"`
 }
+
+// TopologyConstraintScope selects what a TopologyConstraint applies to.
+// +enum
+// +k8s:enum
+type TopologyConstraintScope string
+
+const (
+	// TopologyConstraintScopeSelf places all pods of the group in a single domain.
+	TopologyConstraintScopeSelf TopologyConstraintScope = "Self"
+	// TopologyConstraintScopeChildren limits how many children of a
+	// CompositePodGroup share a domain.
+	TopologyConstraintScopeChildren TopologyConstraintScope = "Children"
+)
 
 // CompositePodGroupSchedulingPolicy defines the scheduling configuration for a CompositePodGroup.
 // Exactly one policy must be set.
@@ -950,11 +987,11 @@ type AllCompositeDisruptionMode struct {
 // CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.
 type CompositePodGroupSchedulingConstraints struct {
 	// topology defines the topology constraints for the composite pod group.
-	// Currently only a single topology constraint can be specified. This may change in the future.
+	// At most two constraints can be specified: one with scope Self and one with scope Children.
 	//
 	// +optional
 	// +k8s:optional
-	// +k8s:maxItems=1
+	// +k8s:maxItems=2
 	// +listType=atomic
 	// +k8s:listType=atomic
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`

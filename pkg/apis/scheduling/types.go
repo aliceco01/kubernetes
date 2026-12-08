@@ -724,7 +724,39 @@ type TopologyConstraint struct {
 	//
 	// +required
 	Key string
+
+	// Scope selects what the constraint applies to.
+	// Self: all pods of this group are placed in a single domain of Key.
+	// Children: limits how many direct children of this CompositePodGroup
+	// may have pods in the same domain of Key. Only valid on a CompositePodGroup.
+	// Defaults to Self when unset.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	Scope *TopologyConstraintScope
+
+	// MaxGroupsPerDomain is the maximum number of direct children of this
+	// CompositePodGroup that may have pods in the same domain of Key.
+	// 1 places each child in a domain of its own.
+	// Required when Scope is Children, forbidden otherwise.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	MaxGroupsPerDomain *int32
 }
+
+// TopologyConstraintScope selects what a TopologyConstraint applies to.
+type TopologyConstraintScope string
+
+const (
+	// TopologyConstraintScopeSelf places all pods of the group in a single domain.
+	TopologyConstraintScopeSelf TopologyConstraintScope = "Self"
+	// TopologyConstraintScopeChildren limits how many children of a
+	// CompositePodGroup share a domain.
+	TopologyConstraintScopeChildren TopologyConstraintScope = "Children"
+)
 
 // +genclient
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object

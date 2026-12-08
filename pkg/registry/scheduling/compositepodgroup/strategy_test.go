@@ -217,9 +217,9 @@ func TestStrategyCreate(t *testing.T) {
 				return cpg
 			}(),
 		},
-		"multiple topology constraints": {
+		"two Self topology constraints": {
 			obj:                   compositePodGroupWithSchedulingConstraints("foo", "bar"),
-			expectValidationError: "must have at most 1 item",
+			expectValidationError: "Duplicate value",
 		},
 		"invalid topology key": {
 			obj:                   compositePodGroupWithSchedulingConstraints("foo-"),

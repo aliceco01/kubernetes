@@ -65,6 +65,7 @@ func (*compositePodGroupStrategy) PrepareForCreate(ctx context.Context, obj runt
 	cpg := obj.(*scheduling.CompositePodGroup)
 	// Status must not be set by user on create.
 	cpg.Status = scheduling.CompositePodGroupStatus{}
+	dropDisabledTopologyChildPlacementFields(&cpg.Spec, nil)
 }
 
 func (*compositePodGroupStrategy) Validate(ctx context.Context, obj runtime.Object) field.ErrorList {
@@ -94,6 +95,42 @@ func (*compositePodGroupStrategy) PrepareForUpdate(ctx context.Context, obj, old
 	newCPG := obj.(*scheduling.CompositePodGroup)
 	oldCPG := old.(*scheduling.CompositePodGroup)
 	newCPG.Status = oldCPG.Status
+	dropDisabledTopologyChildPlacementFields(&newCPG.Spec, &oldCPG.Spec)
+}
+
+// dropDisabledTopologyChildPlacementFields removes child placement settings when the
+// TopologyChildPlacement feature gate is disabled and the old object did not use them.
+// A Children constraint is removed as a whole: clearing only scope would turn it into a
+// Self constraint and co-locate all children in one domain, the opposite of what was asked.
+func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldSpec) {
+		return
+	}
+	if spec.SchedulingConstraints == nil {
+		return
+	}
+	kept := spec.SchedulingConstraints.Topology[:0]
+	for _, c := range spec.SchedulingConstraints.Topology {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			continue
+		}
+		c.Scope = nil
+		c.MaxGroupsPerDomain = nil
+		kept = append(kept, c)
+	}
+	spec.SchedulingConstraints.Topology = kept
+}
+
+func topologyChildPlacementInUse(spec *scheduling.CompositePodGroupSpec) bool {
+	if spec == nil || spec.SchedulingConstraints == nil {
+		return false
+	}
+	for _, c := range spec.SchedulingConstraints.Topology {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (*compositePodGroupStrategy) ValidateUpdate(ctx context.Context, obj, old runtime.Object) field.ErrorList {

@@ -32,6 +32,7 @@ import (
 	"k8s.io/kubernetes/pkg/features"
 	registry "k8s.io/kubernetes/pkg/registry/scheduling/podgroup"
 	"k8s.io/kubernetes/test/declarative_validation/meta"
+	"k8s.io/utils/ptr"
 
 	// Ensure all API groups are registered with the scheme
 	_ "k8s.io/kubernetes/pkg/apis/scheduling/install"
@@ -128,6 +129,19 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 		"valid with schedulingConstraints": {
 			input:                         mkValidPodGroup(addTopologyConstraint("foo")),
 			enableTopologyAwareScheduling: true,
+		},
+		"topology constraint with unsupported scope": {
+			input:                         mkValidPodGroup(addPodGroupTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To[scheduling.TopologyConstraintScope]("Bogus")})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.NotSupported[string](field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("scope"), nil, nil)},
+		},
+		"topology constraint with maxGroupsPerDomain below minimum": {
+			input:                         mkValidPodGroup(addPodGroupTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](0)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs: field.ErrorList{
+				field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum"),
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxGroupsPerDomain"), "").MarkFromImperative(),
+			},
 		},
 		"schedulingConstraints with multiple topology constraints": {
 			input:                         mkValidPodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar")),
@@ -900,6 +914,15 @@ func addCondition(conditionType string) func(obj *scheduling.PodGroup) {
 func setSchedulingConstraints() func(obj *scheduling.PodGroup) {
 	return func(obj *scheduling.PodGroup) {
 		obj.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{}
+	}
+}
+
+func addPodGroupTopologyConstraint(c scheduling.TopologyConstraint) func(obj *scheduling.PodGroup) {
+	return func(obj *scheduling.PodGroup) {
+		if obj.Spec.SchedulingConstraints == nil {
+			obj.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{}
+		}
+		obj.Spec.SchedulingConstraints.Topology = append(obj.Spec.SchedulingConstraints.Topology, c)
 	}
 }
 

@@ -83,6 +83,9 @@ func ValidatePodGroup(podGroup *scheduling.PodGroup) field.ErrorList {
 	if podGroup.Spec.SchedulingPolicy.Gang == nil && podGroup.Spec.DisruptionMode != nil && podGroup.Spec.DisruptionMode.All != nil {
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
+	if podGroup.Spec.SchedulingConstraints != nil {
+		allErrs = append(allErrs, validatePodGroupTopologyConstraints(podGroup.Spec.SchedulingConstraints.Topology, field.NewPath("spec", "schedulingConstraints", "topology"))...)
+	}
 	return allErrs
 }
 
@@ -290,6 +293,52 @@ func validatePodGroupTemplate(pgt *scheduling.PodGroupTemplate, fldPath *field.P
 	if !opts.AllowAllDisruptionModeWithNonGangPolicy && pgt.SchedulingPolicy.Gang == nil && pgt.DisruptionMode != nil && pgt.DisruptionMode.All != nil {
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
+	if pgt.SchedulingConstraints != nil {
+		allErrs = append(allErrs, validatePodGroupTopologyConstraints(pgt.SchedulingConstraints.Topology, fldPath.Child("schedulingConstraints", "topology"))...)
+	}
+	return allErrs
+}
+
+// validatePodGroupTopologyConstraints rejects child placement fields on a PodGroup, which has no children.
+// TopologyConstraint is shared with CompositePodGroup, so declarative tags on the type cannot express this.
+func validatePodGroupTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path) field.ErrorList {
+	var allErrs field.ErrorList
+	for i, c := range constraints {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			allErrs = append(allErrs, field.Invalid(fldPath.Index(i).Child("scope"), *c.Scope, "Children is only valid on a CompositePodGroup"))
+		}
+		if c.MaxGroupsPerDomain != nil {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Index(i).Child("maxGroupsPerDomain"), "only valid with scope Children on a CompositePodGroup"))
+		}
+	}
+	return allErrs
+}
+
+// validateCompositePodGroupTopologyConstraints allows at most one Self and one Children constraint,
+// and requires maxGroupsPerDomain exactly when the scope is Children.
+func validateCompositePodGroupTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path) field.ErrorList {
+	var allErrs field.ErrorList
+	var selfSeen, childrenSeen bool
+	for i, c := range constraints {
+		idxPath := fldPath.Index(i)
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			if childrenSeen {
+				allErrs = append(allErrs, field.Duplicate(idxPath.Child("scope"), *c.Scope))
+			}
+			childrenSeen = true
+			if c.MaxGroupsPerDomain == nil {
+				allErrs = append(allErrs, field.Required(idxPath.Child("maxGroupsPerDomain"), "required when scope is Children"))
+			}
+			continue
+		}
+		if selfSeen {
+			allErrs = append(allErrs, field.Duplicate(idxPath.Child("scope"), scheduling.TopologyConstraintScopeSelf))
+		}
+		selfSeen = true
+		if c.MaxGroupsPerDomain != nil {
+			allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxGroupsPerDomain"), "only valid with scope Children"))
+		}
+	}
 	return allErrs
 }
 
@@ -309,6 +358,9 @@ func validateCompositePodGroupTemplate(cpgt *scheduling.CompositePodGroupTemplat
 
 	if !opts.AllowAllDisruptionModeWithNonGangPolicy && !parentIsGang && parentIsAll {
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
+	}
+	if cpgt.SchedulingConstraints != nil {
+		allErrs = append(allErrs, validateCompositePodGroupTopologyConstraints(cpgt.SchedulingConstraints.Topology, fldPath.Child("schedulingConstraints", "topology"))...)
 	}
 
 	validateChild := func(childIsGang, childIsAll bool, childPath *field.Path) field.ErrorList {
@@ -378,6 +430,9 @@ func ValidateCompositePodGroup(compositePodGroup *scheduling.CompositePodGroup) 
 	allErrs := apivalidation.ValidateObjectMeta(&compositePodGroup.ObjectMeta, true, validateCompositePodGroupName, field.NewPath("metadata"))
 	if compositePodGroup.Spec.SchedulingPolicy.Gang == nil && compositePodGroup.Spec.DisruptionMode != nil && compositePodGroup.Spec.DisruptionMode.All != nil {
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
+	}
+	if compositePodGroup.Spec.SchedulingConstraints != nil {
+		allErrs = append(allErrs, validateCompositePodGroupTopologyConstraints(compositePodGroup.Spec.SchedulingConstraints.Topology, field.NewPath("spec", "schedulingConstraints", "topology"))...)
 	}
 	return allErrs
 }
