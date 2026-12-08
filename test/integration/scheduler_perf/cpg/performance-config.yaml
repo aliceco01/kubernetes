@@ -1441,3 +1441,287 @@
       podsPerGroup: 20
     featureGates:
       OpportunisticBatching: false
+
+# PodGroupPodsPerRackLimit schedules gang PodGroups without a parent whose pods each take a rack of their own,
+# through a scope: Pods constraint.
+- name: PodGroupPodsPerRackLimit
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    TopologyChildPlacement: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: pg-pods-ns
+    count: 1
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: pg-pods-ns-0
+    templatePath: templates/podgroup-root.yaml
+    templateParams:
+      minCount: $podsPerGroup
+      podsTopologyKey: topology.kubernetes.io/rack
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: pg-pods-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+  workloads:
+  - name: 1000Nodes_100Racks_20PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 100
+  - name: 1000Nodes_100Racks_20PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_20PodGroups_10000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 500
+  - name: 5000Nodes_500Racks_20PodGroups_10000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 500
+    featureGates:
+      OpportunisticBatching: false
+
+# PodGroupPodsPerRackAntiAffinity is PodGroupPodsPerRackLimit with pod anti-affinity instead of the constraint.
+- name: PodGroupPodsPerRackAntiAffinity
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: pg-pods-aa-ns
+    count: 1
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: pg-pods-aa-ns-0
+    templatePath: templates/podgroup-root.yaml
+    templateParams:
+      minCount: $podsPerGroup
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: pg-pods-aa-ns-0
+    podTemplatePath: templates/pod-self-anti-affinity.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+      spreadTopologyKey: topology.kubernetes.io/rack
+  workloads:
+  - name: 1000Nodes_100Racks_20PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 100
+  - name: 1000Nodes_100Racks_20PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_20PodGroups_10000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 500
+  - name: 5000Nodes_500Racks_20PodGroups_10000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 20
+      podsPerGroup: 500
+    featureGates:
+      OpportunisticBatching: false
+
+# PodGroupsExclusiveRacks schedules gang PodGroups without a parent that each take a rack of their own,
+# through a scope: Peers constraint that selects the other groups by label.
+- name: PodGroupsExclusiveRacks
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    TopologyChildPlacement: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: pg-peers-ns
+    count: 1
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: pg-peers-ns-0
+    templatePath: templates/podgroup-root.yaml
+    templateParams:
+      minCount: $podsPerGroup
+      peersTopologyKey: topology.kubernetes.io/rack
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: pg-peers-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+  workloads:
+  - name: 1000Nodes_100Racks_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 100
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 100
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 250
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 250
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+
+# PodGroupsExclusiveRacksAffinity is PodGroupsExclusiveRacks with pod affinity and anti-affinity instead of the constraint.
+- name: PodGroupsExclusiveRacksAffinity
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: pg-peers-aa-ns
+    count: 1
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: pg-peers-aa-ns-0
+    templatePath: templates/podgroup-root.yaml
+    templateParams:
+      minCount: $podsPerGroup
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: pg-peers-aa-ns-0
+    podTemplatePath: templates/pod-exclusive-affinity.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+      exclusiveTopologyKey: topology.kubernetes.io/rack
+  workloads:
+  - name: 1000Nodes_100Racks_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 100
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      podGroupsCount: 100
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 250
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      podGroupsCount: 250
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
