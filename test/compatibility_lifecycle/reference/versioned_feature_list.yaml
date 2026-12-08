@@ -2130,6 +2130,12 @@
     lockToDefault: false
     preRelease: Beta
     version: "1.38"
+- name: TopologyChildPlacement
+  versionedSpecs:
+  - default: false
+    lockToDefault: false
+    preRelease: Alpha
+    version: "1.38"
 - name: TopologyManagerPolicyAlphaOptions
   versionedSpecs:
   - default: false
