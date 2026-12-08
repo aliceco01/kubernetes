@@ -312,10 +312,18 @@ func validateCompositePodGroupTopologyConstraints(constraints []scheduling.Topol
 }
 
 // validateTopologyConstraints allows at most one constraint per scope, rejects Children on a
-// PodGroup and Pods on a CompositePodGroup, and requires exactly the fields of each scope.
+// PodGroup and Pods on a CompositePodGroup, requires exactly the fields of each scope, and
+// rejects a Children constraint on the key of the Self constraint.
 func validateTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
 	var allErrs field.ErrorList
 	seen := map[scheduling.TopologyConstraintScope]bool{}
+	selfKey := ""
+	for _, c := range constraints {
+		if c.Scope == nil || *c.Scope == scheduling.TopologyConstraintScopeSelf {
+			selfKey = c.Key
+			break
+		}
+	}
 	for i, c := range constraints {
 		idxPath := fldPath.Index(i)
 		scope := scheduling.TopologyConstraintScopeSelf
@@ -336,6 +344,12 @@ func validateTopologyConstraints(constraints []scheduling.TopologyConstraint, fl
 				allErrs = append(allErrs, field.Duplicate(idxPath.Child("scope"), scope))
 			}
 			seen[scope] = true
+		}
+
+		// All children in one domain of a key and in different domains of it can't both hold
+		// with maxGroupsPerDomain 1, and the limit is redundant otherwise.
+		if scopeAllowed && scope == scheduling.TopologyConstraintScopeChildren && selfKey != "" && c.Key == selfKey {
+			allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the Self constraint"))
 		}
 
 		limitsGroups := scopeAllowed && (scope == scheduling.TopologyConstraintScopeChildren || scope == scheduling.TopologyConstraintScopePeers)

@@ -45,6 +45,14 @@ func TestValidateTopologyChildPlacement(t *testing.T) {
 		"Self and Children": {
 			topology: []scheduling.TopologyConstraint{{Key: "zone"}, children("rack", ptr.To[int32](1))},
 		},
+		"Self and Children on the same key": {
+			topology: []scheduling.TopologyConstraint{{Key: "rack"}, children("rack", ptr.To[int32](2))},
+			want:     field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(1).Child("key"), nil, "")},
+		},
+		"Children before Self on the same key": {
+			topology: []scheduling.TopologyConstraint{children("rack", ptr.To[int32](1)), {Key: "rack"}},
+			want:     field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("key"), nil, "")},
+		},
 		"Children without maxGroupsPerDomain": {
 			topology: []scheduling.TopologyConstraint{children("rack", nil)},
 			want:     field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxGroupsPerDomain"), "")},
