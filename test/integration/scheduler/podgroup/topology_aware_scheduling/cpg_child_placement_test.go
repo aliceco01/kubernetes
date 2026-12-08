@@ -361,6 +361,47 @@ func TestCPGTopologyChildPlacement(t *testing.T) {
 			},
 			distinctDomains: [][]string{{"p1"}, {"p2"}, {"p3"}},
 		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "preemption: a child preempts in a free rack instead of sharing the rack of its sibling",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create 2 racks with 4 CPU each",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
+						},
+					},
+					{
+						Name:       "Fill rack-2 with a low-priority pod. rack-1 still has room for both children",
+						CreatePods: []*v1.Pod{makeAssignedPodWithPriority("low", "node-r2", "4", 10)},
+					},
+					{
+						Name:                    "Create the root CompositePodGroup (Gang, minGroupCount=2, one child per rack)",
+						CreateCompositePodGroup: withChildrenConstraint(makeGangCompositePodGroup("cpg-root", "", "", 2), "rack", 1),
+					},
+					{Name: "Create pg1", CreatePodGroup: makeGangPodGroupWithParent("pg1", "cpg-root", "", 2)},
+					{Name: "Create pg2", CreatePodGroup: makeGangPodGroupWithParent("pg2", "cpg-root", "", 2)},
+					{
+						Name: "Create 2 pods of 1 CPU for each child",
+						CreatePods: []*v1.Pod{
+							makePod("p1-a", "pg1"), makePod("p1-b", "pg1"),
+							makePod("p2-a", "pg2"), makePod("p2-b", "pg2"),
+						},
+					},
+					{
+						Name:               "Verify the low-priority pod is preempted",
+						WaitForPodsRemoved: []string{"low"},
+					},
+					{
+						Name:                 "Verify all pods are scheduled",
+						WaitForPodsScheduled: []string{"p1-a", "p1-b", "p2-a", "p2-b"},
+					},
+				},
+			},
+			distinctDomains: [][]string{{"p1-a", "p1-b"}, {"p2-a", "p2-b"}},
+		},
 	}
 
 	for _, tt := range tests {
