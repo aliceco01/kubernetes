@@ -4157,6 +4157,7 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 		profilePercentage *int32
 		placementsCount   int
 		nodesCount        int
+		scopeNodesCount   int
 		wantNumPlacements int
 	}{
 		{
@@ -4241,6 +4242,28 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 			nodesCount:        5000,
 			wantNumPlacements: 500,
 		},
+		{
+			name:              "default limit scales by scope when placements leave out nodes",
+			placementsCount:   251,
+			nodesCount:        2510,
+			scopeNodesCount:   5000,
+			wantNumPlacements: 25,
+		},
+		{
+			name:              "default limit keeps summed node count when placements overlap",
+			placementsCount:   1000,
+			nodesCount:        5000,
+			scopeNodesCount:   1000,
+			wantNumPlacements: 100,
+		},
+		{
+			name:              "configured limit ignores scope",
+			globalPercentage:  50,
+			placementsCount:   251,
+			nodesCount:        2510,
+			scopeNodesCount:   5000,
+			wantNumPlacements: 125,
+		},
 	}
 
 	for _, tt := range tests {
@@ -4249,7 +4272,7 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 				WithAlgorithmPercentageOfPlacementsToScore(tt.globalPercentage),
 			)
 			placements := makePlacements(tt.placementsCount, tt.nodesCount)
-			if got := podGroupAlgorithm.numFeasiblePlacementsToFind(tt.profilePercentage, placements); got != tt.wantNumPlacements {
+			if got := podGroupAlgorithm.numFeasiblePlacementsToFind(tt.profilePercentage, placements, tt.scopeNodesCount); got != tt.wantNumPlacements {
 				t.Errorf("PodGroupSchedulingAlgorithm.numFeasiblePlacementsToFind() = %v, want %v", got, tt.wantNumPlacements)
 			}
 		})

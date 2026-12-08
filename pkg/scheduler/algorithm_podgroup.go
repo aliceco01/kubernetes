@@ -489,7 +489,7 @@ func (p *PodGroupSchedulingAlgorithm) podGroupSchedulingPlacementAlgorithm(ctx c
 	// Only evaluate the remaining placements when the nominated one wasn't feasible.
 	if !nominatedFeasible {
 		var numPlacementsToFind int
-		placements, numPlacementsToFind = p.placementsToEvaluate(schedFwk, placements)
+		placements, numPlacementsToFind = p.placementsToEvaluate(schedFwk, placements, len(allNodes))
 		for _, placement := range placements {
 			if placement == nominated {
 				continue
@@ -610,7 +610,7 @@ func (p *PodGroupSchedulingAlgorithm) compositePodGroupSchedulingPlacementAlgori
 
 	if !nominatedFeasible {
 		var numPlacementsToFind int
-		placements, numPlacementsToFind = p.placementsToEvaluate(schedFwk, placements)
+		placements, numPlacementsToFind = p.placementsToEvaluate(schedFwk, placements, len(allNodes))
 		for _, placement := range placements {
 			if placement == nominated {
 				continue
@@ -709,11 +709,12 @@ func randShufflePlacements(placements []*fwk.Placement) {
 }
 
 // placementsToEvaluate returns the placements in evaluation order and the number of feasible
-// placements to find before the search stops.
-func (p *PodGroupSchedulingAlgorithm) placementsToEvaluate(schedFwk framework.Framework, placements []*fwk.Placement) ([]*fwk.Placement, int) {
+// placements to find before the search stops. numScopeNodes is the number of nodes the
+// placements were generated from.
+func (p *PodGroupSchedulingAlgorithm) placementsToEvaluate(schedFwk framework.Framework, placements []*fwk.Placement, numScopeNodes int) ([]*fwk.Placement, int) {
 	numPlacementsToFind := 1
 	if schedFwk.HasPlacementScorePlugins() {
-		numPlacementsToFind = p.numFeasiblePlacementsToFind(schedFwk.PercentageOfPlacementsToScore(), placements)
+		numPlacementsToFind = p.numFeasiblePlacementsToFind(schedFwk.PercentageOfPlacementsToScore(), placements, numScopeNodes)
 	}
 
 	// Only a subset of placements will be evaluated, so shuffle to avoid favoring the order
@@ -726,8 +727,9 @@ func (p *PodGroupSchedulingAlgorithm) placementsToEvaluate(schedFwk framework.Fr
 }
 
 // numFeasiblePlacementsToFind returns the number of feasible placements that once found, the scheduler stops
-// its search for more feasible placements.
-func (p *PodGroupSchedulingAlgorithm) numFeasiblePlacementsToFind(percentageOfPlacementsToScore *int32, placements []*fwk.Placement) (numPlacements int) {
+// its search for more feasible placements. numScopeNodes is the number of nodes the placements
+// were generated from: the parent placement, or the whole cluster for a root.
+func (p *PodGroupSchedulingAlgorithm) numFeasiblePlacementsToFind(percentageOfPlacementsToScore *int32, placements []*fwk.Placement, numScopeNodes int) (numPlacements int) {
 	numAllPlacements := len(placements)
 
 	if numAllPlacements < minFeasiblePlacementsToFind {
@@ -750,6 +752,9 @@ func (p *PodGroupSchedulingAlgorithm) numFeasiblePlacementsToFind(percentageOfPl
 			// Placements may overlap or omit cluster nodes, so use their summed node count.
 			numAllNodes += len(placement.Nodes)
 		}
+		// A generator that leaves out placements, such as domains already full of siblings,
+		// would otherwise raise the percentage. Scale by the scope it generated them from.
+		numAllNodes = max(numAllNodes, numScopeNodes)
 		percentage = max(minFeasiblePlacementsPercentageToFind, 100-numAllNodes*9/500)
 	}
 
