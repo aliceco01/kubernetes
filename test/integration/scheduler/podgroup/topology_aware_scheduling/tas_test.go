@@ -90,6 +90,8 @@ func makeUnfittablePod(podName, podGroupName string) *v1.Pod {
 type scenario struct {
 	name  string
 	steps []stepsframework.Step
+	// featureGates are set on top of the gates the test runner enables.
+	featureGates featuregatetesting.FeatureOverrides
 }
 
 func TestTopologyAwareSchedulingWithGangPolicy(t *testing.T) {

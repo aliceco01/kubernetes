@@ -17,6 +17,7 @@ limitations under the License.
 package topologyawarescheduling
 
 import (
+	"maps"
 	"testing"
 
 	v1 "k8s.io/api/core/v1"
@@ -1510,6 +1511,60 @@ func TestCPGTopologyAwareScheduling(t *testing.T) {
 						Pods:        []string{"p5", "p6"},
 						TopologyKey: "rack",
 					},
+				},
+			},
+		},
+		{
+			name:         "parent CPG allows one child per rack; a child waits for a free rack although the rack of its sibling has room for it",
+			featureGates: featuregatetesting.FeatureOverrides{features.TopologyChildPlacement: true},
+			steps: []stepsframework.Step{
+				{
+					Name:        "Create rack-1, the only rack, with 4 CPU",
+					CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4")},
+				},
+				{
+					Name:                    "Create the root CompositePodGroup object (Basic, at most one child per rack)",
+					CreateCompositePodGroup: withChildrenConstraint(makeBasicCompositePodGroup("cpg-root", "", ""), "rack", 1),
+				},
+				{
+					Name:           "Create child PodGroup pg1 (Gang with minCount=1, Parent=cpg-root)",
+					CreatePodGroup: makeGangPodGroupWithParent("pg1", "cpg-root", "", 1),
+				},
+				{
+					Name:           "Create child PodGroup pg2 (Gang with minCount=2, Parent=cpg-root)",
+					CreatePodGroup: makeGangPodGroupWithParent("pg2", "cpg-root", "", 2),
+				},
+				{
+					Name:       "Create the pg1 pod of 1 CPU",
+					CreatePods: []*v1.Pod{makePod("p1", "pg1")},
+				},
+				{
+					Name:                 "Verify pg1 is scheduled on rack-1, which leaves 3 CPU free there",
+					WaitForPodsScheduled: []string{"p1"},
+				},
+				{
+					Name:       "Create the 2 pg2 pods of 1 CPU each, which fit on rack-1",
+					CreatePods: []*v1.Pod{makePod("p2", "pg2"), makePod("p3", "pg2")},
+				},
+				{
+					Name:                     "Verify pg2 is not scheduled: its sibling holds rack-1",
+					WaitForPodsUnschedulable: []string{"p2", "p3"},
+				},
+				{
+					Name:        "Add rack-2 with 4 CPU",
+					CreateNodes: []*v1.Node{makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4")},
+				},
+				{
+					Name:                 "Verify the pending pg2 pods are scheduled",
+					WaitForPodsScheduled: []string{"p2", "p3"},
+				},
+				{
+					Name:              "Verify pg2 is on rack-2",
+					VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"p2", "p3"}, Nodes: sets.New("node-r2")},
+				},
+				{
+					Name:              "Verify pg1 is still on rack-1",
+					VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"p1"}, Nodes: sets.New("node-r1")},
 				},
 			},
 		},
@@ -3379,11 +3434,13 @@ func TestCPGTopologyAwareSchedulingNestedNominatedNode(t *testing.T) {
 	}
 }
 func runCPGTestScenario(t *testing.T, tt scenario, opts ...scheduler.Option) {
-	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+	gates := featuregatetesting.FeatureOverrides{
 		features.CompositePodGroup:               true,
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
-	})
+	}
+	maps.Copy(gates, tt.featureGates)
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, gates)
 
 	opts = append([]scheduler.Option{
 		scheduler.WithPodMaxBackoffSeconds(0),
