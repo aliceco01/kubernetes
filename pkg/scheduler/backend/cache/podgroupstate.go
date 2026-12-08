@@ -565,6 +565,24 @@ func (cpgs *compositePodGroupState) GetChildren() []fwk.EntityKey {
 	return cpgs.compositePodGroupStateData.getChildren()
 }
 
+// addDetachedChild records a child whose API object is gone but whose state is still in the cache.
+// It must be called under the cache lock.
+func (cpgs *compositePodGroupState) addDetachedChild(child fwk.EntityKey) {
+	cpgs.lock.Lock()
+	defer cpgs.lock.Unlock()
+
+	cpgs.compositePodGroupStateData.addDetachedChild(child)
+}
+
+// removeDetachedChild removes a detached child from this group.
+// It must be called under the cache lock.
+func (cpgs *compositePodGroupState) removeDetachedChild(child fwk.EntityKey) {
+	cpgs.lock.Lock()
+	defer cpgs.lock.Unlock()
+
+	cpgs.compositePodGroupStateData.removeDetachedChild(child)
+}
+
 // GetDetachedChildren returns the keys of children whose API object was deleted
 // while they still have pods or children in the cache.
 func (cpgs *compositePodGroupState) GetDetachedChildren() []fwk.EntityKey {
