@@ -136,8 +136,44 @@ func dropDisabledPodGroupTemplatesFields(templates, oldTemplates []scheduling.Po
 		}
 		template := &templates[i]
 		dropDisabledSchedulingConstraintsFields(template, oldTemplate)
+		dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTemplate)
 		dropDisabledDRAWorkloadResourceClaimsFields(template, oldTemplate)
 	}
+}
+
+// dropDisabledPodGroupTemplateTopologyChildPlacementFields removes the scope and
+// maxGroupsPerDomain of topology constraints from the PodGroupTemplate when the
+// TopologyChildPlacement feature gate is disabled and the old template did not use them.
+// An entry with scope Children is removed as a whole.
+func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTemplate *scheduling.PodGroupTemplate) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || podGroupTemplateTopologyChildPlacementInUse(oldTemplate) {
+		return
+	}
+	if template.SchedulingConstraints == nil {
+		return
+	}
+	kept := template.SchedulingConstraints.Topology[:0]
+	for _, c := range template.SchedulingConstraints.Topology {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			continue
+		}
+		c.Scope = nil
+		c.MaxGroupsPerDomain = nil
+		kept = append(kept, c)
+	}
+	template.SchedulingConstraints.Topology = kept
+}
+
+func podGroupTemplateTopologyChildPlacementInUse(template *scheduling.PodGroupTemplate) bool {
+	if template == nil || template.SchedulingConstraints == nil {
+		return false
+	}
+	for _, c := range template.SchedulingConstraints.Topology {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func dropDisabledCompositePodGroupTemplatesFields(templates, oldTemplates []scheduling.CompositePodGroupTemplate) {

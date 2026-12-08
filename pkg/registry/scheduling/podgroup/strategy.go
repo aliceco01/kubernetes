@@ -178,8 +178,45 @@ func dropDisabledPodGroupFields(podGroup, oldPodGroup *scheduling.PodGroup) {
 
 func dropDisabledPodGroupSpecFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
 	dropDisabledSchedulingConstraintsFields(podGroupSpec, oldPodGroupSpec)
+	dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledDRAWorkloadResourceClaimsFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledParentCompositePodGroupNameField(podGroupSpec, oldPodGroupSpec)
+}
+
+// dropDisabledTopologyChildPlacementFields removes the scope and maxGroupsPerDomain of topology
+// constraints when the TopologyChildPlacement feature gate is disabled and the old PodGroup
+// did not use them. An entry with scope Children is removed as a whole, so that it does not
+// turn into a constraint on the group itself.
+func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldPodGroupSpec) {
+		// No need to drop anything.
+		return
+	}
+	if podGroupSpec.SchedulingConstraints == nil {
+		return
+	}
+	kept := podGroupSpec.SchedulingConstraints.Topology[:0]
+	for _, c := range podGroupSpec.SchedulingConstraints.Topology {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			continue
+		}
+		c.Scope = nil
+		c.MaxGroupsPerDomain = nil
+		kept = append(kept, c)
+	}
+	podGroupSpec.SchedulingConstraints.Topology = kept
+}
+
+func topologyChildPlacementInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
+	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
+		return false
+	}
+	for _, c := range podGroupSpec.SchedulingConstraints.Topology {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func dropDisabledPodGroupStatusFields(newPodGroup, oldPodGroup *scheduling.PodGroup) {
