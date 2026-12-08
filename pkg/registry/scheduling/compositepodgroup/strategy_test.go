@@ -275,8 +275,12 @@ func TestStrategyCreate(t *testing.T) {
 			if tc.expectValidationError != "" {
 				t.Fatal("expected validation error(s), got none")
 			}
-			if warnings := strategy.WarningsOnCreate(ctx, newCpg); len(warnings) != 0 {
-				t.Fatalf("unexpected warnings: %q", warnings)
+			wantWarnings := 0
+			if topologyChildPlacementInUse(&newCpg.Spec) {
+				wantWarnings = 1
+			}
+			if warnings := strategy.WarningsOnCreate(ctx, newCpg); len(warnings) != wantWarnings {
+				t.Fatalf("got warnings %q, want %d", warnings, wantWarnings)
 			}
 			strategy.Canonicalize(newCpg)
 			if tc.expectObj != nil {
@@ -554,6 +558,42 @@ func TestStatusStrategyUpdate(t *testing.T) {
 			expectObj.ResourceVersion = "4"
 			if diff := cmp.Diff(expectObj, newObj); diff != "" {
 				t.Errorf("CompositePodGroup mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestWarningsOnCreate(t *testing.T) {
+	children := scheduling.TopologyConstraintScopeChildren
+	self := scheduling.TopologyConstraintScopeSelf
+	tests := []struct {
+		name     string
+		topology []scheduling.TopologyConstraint
+		want     []string
+	}{
+		{name: "no constraints"},
+		{
+			name:     "constraints on the group itself",
+			topology: []scheduling.TopologyConstraint{{Key: "zone"}, {Key: "rack", Scope: &self}},
+		},
+		{
+			name: "Children constraint",
+			topology: []scheduling.TopologyConstraint{
+				{Key: "zone"},
+				{Key: "rack", Scope: &children, MaxGroupsPerDomain: new(int32(1))},
+			},
+			want: []string{`spec.schedulingConstraints.topology[1].scope: kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cpg := &scheduling.CompositePodGroup{}
+			if tc.topology != nil {
+				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology}
+			}
+			got := (&compositePodGroupStrategy{}).WarningsOnCreate(genericapirequest.NewDefaultContext(), cpg)
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("unexpected warnings (-want, +got): %s", diff)
 			}
 		})
 	}

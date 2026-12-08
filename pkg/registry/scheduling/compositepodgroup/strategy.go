@@ -18,6 +18,7 @@ package compositepodgroup
 
 import (
 	"context"
+	"fmt"
 
 	"sigs.k8s.io/structured-merge-diff/v7/fieldpath"
 
@@ -82,7 +83,23 @@ func (*compositePodGroupStrategy) DeclarativeValidationConfig(ctx context.Contex
 }
 
 func (*compositePodGroupStrategy) WarningsOnCreate(ctx context.Context, obj runtime.Object) []string {
-	return nil
+	cpg := obj.(*scheduling.CompositePodGroup)
+	return childPlacementWarnings(cpg.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints"))
+}
+
+// childPlacementWarnings warns about Children constraints, which a kube-scheduler that
+// does not know the scope field reads as constraints on the group itself.
+func childPlacementWarnings(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) []string {
+	if constraints == nil {
+		return nil
+	}
+	var warnings []string
+	for i, c := range constraints.Topology {
+		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+			warnings = append(warnings, fmt.Sprintf("%s: kube-scheduler versions older than v1.39 read a constraint with scope \"Children\" as co-location of all children in one domain", fldPath.Child("topology").Index(i).Child("scope")))
+		}
+	}
+	return warnings
 }
 
 func (*compositePodGroupStrategy) Canonicalize(obj runtime.Object) {}

@@ -1186,3 +1186,25 @@ func TestCompositePodGroupTemplatesEnablement(t *testing.T) {
 		t.Fatalf("update after re-enabling CompositePodGroup: spec.compositePodGroupTemplates mismatch (-want +got):\n%s", diff)
 	}
 }
+
+func TestWarningsOnCreate(t *testing.T) {
+	children := scheduling.TopologyConstraintScopeChildren
+	workload := &scheduling.Workload{Spec: scheduling.WorkloadSpec{
+		CompositePodGroupTemplates: []scheduling.CompositePodGroupTemplate{
+			{Name: "a", SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{
+				Topology: []scheduling.TopologyConstraint{{Key: "zone"}},
+			}},
+			{Name: "b", SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{
+				Topology: []scheduling.TopologyConstraint{{Key: "rack", Scope: &children, MaxGroupsPerDomain: new(int32(1))}},
+			}},
+		},
+	}}
+	want := []string{`spec.compositePodGroupTemplates[1].schedulingConstraints.topology[0].scope: kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`}
+	if diff := cmp.Diff(want, Strategy.WarningsOnCreate(genericapirequest.NewDefaultContext(), workload)); diff != "" {
+		t.Errorf("unexpected warnings (-want, +got): %s", diff)
+	}
+	workload.Spec.CompositePodGroupTemplates = workload.Spec.CompositePodGroupTemplates[:1]
+	if got := Strategy.WarningsOnCreate(genericapirequest.NewDefaultContext(), workload); len(got) != 0 {
+		t.Errorf("unexpected warnings: %q", got)
+	}
+}

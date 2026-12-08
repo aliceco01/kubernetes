@@ -18,6 +18,7 @@ package workload
 
 import (
 	"context"
+	"fmt"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
@@ -63,7 +64,20 @@ func (workloadStrategy) DeclarativeValidationConfig(ctx context.Context, obj, ol
 }
 
 func (workloadStrategy) WarningsOnCreate(ctx context.Context, obj runtime.Object) []string {
-	return nil
+	workload := obj.(*scheduling.Workload)
+	var warnings []string
+	fldPath := field.NewPath("spec", "compositePodGroupTemplates")
+	for i, template := range workload.Spec.CompositePodGroupTemplates {
+		if template.SchedulingConstraints == nil {
+			continue
+		}
+		for j, c := range template.SchedulingConstraints.Topology {
+			if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+				warnings = append(warnings, fmt.Sprintf("%s: kube-scheduler versions older than v1.39 read a constraint with scope \"Children\" as co-location of all children in one domain", fldPath.Index(i).Child("schedulingConstraints", "topology").Index(j).Child("scope")))
+			}
+		}
+	}
+	return warnings
 }
 
 func (workloadStrategy) Canonicalize(obj runtime.Object) {}
