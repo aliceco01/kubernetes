@@ -503,6 +503,7 @@
 # the same zone (topology.kubernetes.io/zone), while child PodGroups require member pods to fit
 # within the same rack (topology.kubernetes.io/rack).
 - name: 2LevelCompositePodGroupsWithTopologyAwareScheduling
+  schedulerConfigPath: scheduler-config.yaml
   featureGates:
     GenericWorkload: true
     TopologyAwareWorkloadScheduling: true
@@ -526,7 +527,7 @@
     templatePath: templates/composite-podgroup.yaml
     templateParams:
       gang: true
-      topologyKey: topology.kubernetes.io/zone
+      topologyKey: $cpgTopologyKey|topology.kubernetes.io/zone
   - opcode: createPodGroups
     # Level 2 represents leaf podgroups children of the root composite podgroup.
     # $podGroupsCount and $parentLevel are calculated and set by createCompositePodGroupsOp.
@@ -547,6 +548,7 @@
     collectMetrics: true
     templateParams:
       podsPerGroup: $podsPerGroup
+      labelPodGroup: true
   workloads:
   - name: 12Nodes_2Zones_6Racks_2Trees_2Level_4PodGroups_12Pods
     labels: [integration-test, short]
@@ -558,6 +560,18 @@
       childrenPodGroupsPerCPG: 2
       minCount: 3
       podsPerGroup: 3
+  - name: 12Nodes_2Zones_6Racks_2Trees_2Level_4PodGroups_12Pods_OpportunisticBatchingDisabled
+    labels: [integration-test, short]
+    params:
+      initNodes: 12
+      nodesPerZone: 6
+      nodesPerRack: 2
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 2
+      minCount: 3
+      podsPerGroup: 3
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_4000Pods
     labels: [performance]
     params:
@@ -568,6 +582,18 @@
       childrenPodGroupsPerCPG: 4
       minCount: 500
       podsPerGroup: 500
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_4000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 4
+      minCount: 500
+      podsPerGroup: 500
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_6000Pods
     labels: [performance]
     params:
@@ -578,6 +604,18 @@
       childrenPodGroupsPerCPG: 4
       minCount: 750
       podsPerGroup: 750
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_6000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 4
+      minCount: 750
+      podsPerGroup: 750
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_8000Pods
     labels: [performance]
     params:
@@ -588,6 +626,18 @@
       childrenPodGroupsPerCPG: 4
       minCount: 1000
       podsPerGroup: 1000
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_8PodGroups_8000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 4
+      minCount: 1000
+      podsPerGroup: 1000
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_64PodGroups_6400Pods
     labels: [performance]
     params:
@@ -598,6 +648,18 @@
       childrenPodGroupsPerCPG: 32
       minCount: 100
       podsPerGroup: 100
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_64PodGroups_6400Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 32
+      minCount: 100
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_128PodGroups_12800Pods
     labels: [performance]
     params:
@@ -608,6 +670,18 @@
       childrenPodGroupsPerCPG: 64
       minCount: 100
       podsPerGroup: 100
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_128PodGroups_12800Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 64
+      minCount: 100
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
   - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_256PodGroups_25600Pods
     labels: [performance]
     params:
@@ -618,6 +692,42 @@
       childrenPodGroupsPerCPG: 128
       minCount: 100
       podsPerGroup: 100
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_256PodGroups_25600Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 128
+      minCount: 100
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_256PodGroups_25600Pods_NoCPGTAS
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 128
+      minCount: 100
+      podsPerGroup: 100
+      cpgTopologyKey: ""
+  - name: 5000Nodes_5Zones_50Racks_2Trees_2Level_256PodGroups_25600Pods_NoCPGTAS_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenPodGroupsPerCPG: 128
+      minCount: 100
+      podsPerGroup: 100
+      cpgTopologyKey: ""
+    featureGates:
+      OpportunisticBatching: false
 
 # 3LevelCompositePodGroupsScheduling benchmarks scheduling throughput for 3-level CompositePodGroup hierarchies.
 # These typically represent JobSets.
@@ -842,3 +952,492 @@
       childrenPodGroupsPerCPG: 32
       minCount: 100
       podsPerGroup: 100
+
+# 3LevelCompositePodGroupsWithTopologyAwareScheduling benchmarks hierarchical TAS for 3-level CPG hierarchies
+# where Level 2 child CompositePodGroups have zone topology constraints and Level 3 leaf PodGroups have rack
+# topology constraints.
+- name: 3LevelCompositePodGroupsWithTopologyAwareScheduling
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    CompositePodGroup: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: cpg-3level-tas-ns
+    count: 1
+  - opcode: createCompositePodGroups
+    # Level 1 represents the root composite podgroup (no topology constraint).
+    # Level 2 represents the children composite podgroups with zone topology constraint.
+    rootCountParam: $initRootCompositePodGroups
+    depth: 3
+    childrenCompositePodGroupsPerCPGParam: $childrenCompositePodGroupsPerCPG
+    childrenPodGroupsPerCPGParam: $childrenPodGroupsPerCPG
+    namespace: cpg-3level-tas-ns-0
+    templatePath: templates/composite-podgroup.yaml
+    templateParams:
+      gang: true
+      childTopologyKey: $childCPGTopologyKey|topology.kubernetes.io/zone
+  - opcode: createPodGroups
+    # Level 3 represents leaf podgroups with rack topology constraint referencing Level 2 CompositePodGroups.
+    # $podGroupsCount and $parentLevel are calculated and set by createCompositePodGroupsOp.
+    countParam: $podGroupsCount
+    namespace: cpg-3level-tas-ns-0
+    templatePath: templates/podgroup.yaml
+    templateParams:
+      parentLevel: $parentLevel
+      childrenPodGroupsPerCPG: $childrenPodGroupsPerCPG
+      minCount: $minCount
+      topologyKey: topology.kubernetes.io/rack
+  - opcode: createPods
+    # Pods belonging to leaf PodGroups.
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: cpg-3level-tas-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      labelPodGroup: true
+  workloads:
+  - name: 12Nodes_2Zones_6Racks_2Trees_3Level_8PodGroups_24Pods
+    labels: [integration-test, short]
+    params:
+      initNodes: 12
+      nodesPerZone: 6
+      nodesPerRack: 2
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 2
+      childrenPodGroupsPerCPG: 2
+      minCount: 3
+      podsPerGroup: 3
+  - name: 12Nodes_2Zones_6Racks_2Trees_3Level_8PodGroups_24Pods_OpportunisticBatchingDisabled
+    labels: [integration-test, short]
+    params:
+      initNodes: 12
+      nodesPerZone: 6
+      nodesPerRack: 2
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 2
+      childrenPodGroupsPerCPG: 2
+      minCount: 3
+      podsPerGroup: 3
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_5Zones_50Racks_2Trees_3Level_64PodGroups_6400Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 4
+      childrenPodGroupsPerCPG: 8
+      minCount: 100
+      podsPerGroup: 100
+  - name: 5000Nodes_5Zones_50Racks_2Trees_3Level_64PodGroups_6400Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 4
+      childrenPodGroupsPerCPG: 8
+      minCount: 100
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_5Zones_50Racks_2Trees_3Level_256PodGroups_25600Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 8
+      childrenPodGroupsPerCPG: 16
+      minCount: 100
+      podsPerGroup: 100
+  - name: 5000Nodes_5Zones_50Racks_2Trees_3Level_256PodGroups_25600Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 1000
+      nodesPerRack: 100
+      initRootCompositePodGroups: 2
+      childrenCompositePodGroupsPerCPG: 8
+      childrenPodGroupsPerCPG: 16
+      minCount: 100
+      podsPerGroup: 100
+    featureGates:
+      OpportunisticBatching: false
+
+# 2LevelCompositePodGroupsExclusiveChildPlacement benchmarks a gang root CompositePodGroup whose children
+# each get their own rack through a scope: Children topology constraint (maxGroupsPerDomain: 1).
+# It uses the scheduler configuration under which pods can be signed, with and without batching.
+- name: 2LevelCompositePodGroupsExclusiveChildPlacement
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    CompositePodGroup: true
+    TopologyChildPlacement: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: cpg-exclusive-ns
+    count: 1
+  - opcode: createCompositePodGroups
+    rootCountParam: $initRootCompositePodGroups
+    depth: 2
+    childrenPodGroupsPerCPGParam: $childrenPodGroupsPerCPG
+    namespace: cpg-exclusive-ns-0
+    templatePath: templates/composite-podgroup.yaml
+    templateParams:
+      gang: true
+      childrenTopologyKey: topology.kubernetes.io/rack
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: cpg-exclusive-ns-0
+    templatePath: templates/podgroup.yaml
+    templateParams:
+      parentLevel: $parentLevel
+      childrenPodGroupsPerCPG: $childrenPodGroupsPerCPG
+      minCount: $minCount
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: cpg-exclusive-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+  workloads:
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+
+# 2LevelCompositePodGroupsTwoChildrenPerRack is 2LevelCompositePodGroupsExclusiveChildPlacement with maxGroupsPerDomain: 2.
+- name: 2LevelCompositePodGroupsTwoChildrenPerRack
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    CompositePodGroup: true
+    TopologyChildPlacement: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: cpg-two-per-rack-ns
+    count: 1
+  - opcode: createCompositePodGroups
+    rootCountParam: $initRootCompositePodGroups
+    depth: 2
+    childrenPodGroupsPerCPGParam: $childrenPodGroupsPerCPG
+    namespace: cpg-two-per-rack-ns-0
+    templatePath: templates/composite-podgroup.yaml
+    templateParams:
+      gang: true
+      childrenTopologyKey: topology.kubernetes.io/rack
+      maxGroupsPerDomain: 2
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: cpg-two-per-rack-ns-0
+    templatePath: templates/podgroup.yaml
+    templateParams:
+      parentLevel: $parentLevel
+      childrenPodGroupsPerCPG: $childrenPodGroupsPerCPG
+      minCount: $minCount
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: cpg-two-per-rack-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+  workloads:
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+
+# 2LevelCompositePodGroupsExclusiveAntiAffinity is the baseline for 2LevelCompositePodGroupsExclusiveChildPlacement:
+# the same hierarchy and sizes, with one rack per child enforced by pod affinity and anti-affinity instead.
+- name: 2LevelCompositePodGroupsExclusiveAntiAffinity
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    CompositePodGroup: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: cpg-antiaffinity-ns
+    count: 1
+  - opcode: createCompositePodGroups
+    rootCountParam: $initRootCompositePodGroups
+    depth: 2
+    childrenPodGroupsPerCPGParam: $childrenPodGroupsPerCPG
+    namespace: cpg-antiaffinity-ns-0
+    templatePath: templates/composite-podgroup.yaml
+    templateParams:
+      gang: true
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: cpg-antiaffinity-ns-0
+    templatePath: templates/podgroup.yaml
+    templateParams:
+      parentLevel: $parentLevel
+      childrenPodGroupsPerCPG: $childrenPodGroupsPerCPG
+      minCount: $minCount
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: cpg-antiaffinity-ns-0
+    podTemplatePath: templates/pod-exclusive-affinity.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+      exclusiveTopologyKey: topology.kubernetes.io/rack
+  workloads:
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+
+# 2LevelCompositePodGroupsRackPerChildShared is the control for 2LevelCompositePodGroupsExclusiveChildPlacement:
+# each child is packed into one rack by its own constraint, and children may share racks.
+- name: 2LevelCompositePodGroupsRackPerChildShared
+  schedulerConfigPath: scheduler-config.yaml
+  featureGates:
+    GenericWorkload: true
+    TopologyAwareWorkloadScheduling: true
+    CompositePodGroup: true
+  workloadTemplate:
+  - opcode: createNodes
+    countParam: $initNodes
+    nodeTemplatePath: templates/tas-node.yaml
+    templateParams:
+      nodesPerZone: $nodesPerZone
+      nodesPerRack: $nodesPerRack
+  - opcode: createNamespaces
+    prefix: cpg-rackshared-ns
+    count: 1
+  - opcode: createCompositePodGroups
+    rootCountParam: $initRootCompositePodGroups
+    depth: 2
+    childrenPodGroupsPerCPGParam: $childrenPodGroupsPerCPG
+    namespace: cpg-rackshared-ns-0
+    templatePath: templates/composite-podgroup.yaml
+    templateParams:
+      gang: true
+  - opcode: createPodGroups
+    countParam: $podGroupsCount
+    namespace: cpg-rackshared-ns-0
+    templatePath: templates/podgroup.yaml
+    templateParams:
+      parentLevel: $parentLevel
+      childrenPodGroupsPerCPG: $childrenPodGroupsPerCPG
+      minCount: $minCount
+      topologyKey: topology.kubernetes.io/rack
+  - opcode: createPods
+    countParam: $podGroupsCount
+    countMultiplierParam: $podsPerGroup
+    namespace: cpg-rackshared-ns-0
+    podTemplatePath: templates/pod.yaml
+    collectMetrics: true
+    templateParams:
+      podsPerGroup: $podsPerGroup
+      cpuRequest: "1"
+  workloads:
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+  - name: 1000Nodes_100Racks_1Tree_100PodGroups_2000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 1000
+      nodesPerZone: 100
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 100
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+  - name: 5000Nodes_500Racks_1Tree_250PodGroups_5000Pods_OpportunisticBatchingDisabled
+    labels: [performance]
+    params:
+      initNodes: 5000
+      nodesPerZone: 500
+      nodesPerRack: 10
+      initRootCompositePodGroups: 1
+      childrenPodGroupsPerCPG: 250
+      minCount: 20
+      podsPerGroup: 20
+    featureGates:
+      OpportunisticBatching: false

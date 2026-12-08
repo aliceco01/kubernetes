@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-{{.Index}}
+  labels:
+    exclusive-group: pg-{{DivideInt .Index .podsPerGroup}}
+spec:
+  schedulingGroup:
+    podGroupName: pg-{{DivideInt .Index .podsPerGroup}}
+  # The affinity terms controllers such as LeaderWorkerSet and JobSet inject today
+  # to give each group its own topology domain.
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+          - key: exclusive-group
+            operator: In
+            values:
+            - pg-{{DivideInt .Index .podsPerGroup}}
+        topologyKey: {{.exclusiveTopologyKey}}
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+          - key: exclusive-group
+            operator: Exists
+          - key: exclusive-group
+            operator: NotIn
+            values:
+            - pg-{{DivideInt .Index .podsPerGroup}}
+        topologyKey: {{.exclusiveTopologyKey}}
+  terminationGracePeriodSeconds: 0
+  containers:
+  - image: registry.k8s.io/pause:3.10.1
+    name: pause
+    resources:
+      requests:
+        cpu: {{ or .cpuRequest "100m" }}
+        memory: 100Mi

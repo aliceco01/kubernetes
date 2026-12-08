@@ -19,8 +19,19 @@ spec:
   {{- else }}
     basic: {}
   {{- end }}
-  {{- with .topologyKey }}
+  {{- if and (eq .Level 2) .childTopologyKey }}
   schedulingConstraints:
     topology:
+    - key: {{ .childTopologyKey }}
+  {{- else if and (eq .Level 1) (or .topologyKey .childrenTopologyKey) }}
+  schedulingConstraints:
+    topology:
+    {{- with .topologyKey }}
     - key: {{ . }}
+    {{- end }}
+    {{- with .childrenTopologyKey }}
+    - key: {{ . }}
+      scope: Children
+      maxGroupsPerDomain: {{ or $.maxGroupsPerDomain 1 }}
+    {{- end }}
   {{- end }}
