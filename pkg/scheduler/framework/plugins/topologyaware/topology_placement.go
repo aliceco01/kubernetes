@@ -139,9 +139,16 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 			}
 			requiredSelfDomain = &domain
 		}
-		if childConstraint != nil {
-			// A child counts once, in one domain of the parent's key, so it stays where its pods already are.
-			domain, err := pl.getScheduledPodsTopologyDomain(childConstraint.key, scheduledPods)
+	}
+	if childConstraint != nil {
+		// A child counts once, in one domain of the parent's key, so it stays where its pods already are.
+		// That includes pods of its deleted descendants, which siblings count against it as well.
+		occupyingPods, err := pl.getOccupyingPods(podGroup)
+		if err != nil {
+			return nil, fwk.AsStatus(err)
+		}
+		if len(occupyingPods) > 0 {
+			domain, err := pl.getScheduledPodsTopologyDomain(childConstraint.key, occupyingPods)
 			if err != nil {
 				return nil, fwk.AsStatus(fmt.Errorf("cannot determine parent constraint domain for already scheduled pods: %w", err))
 			}
@@ -335,6 +342,21 @@ func (pl *TopologyPlacement) getScheduledPods(podGroup fwk.PodGroupInfo) ([]*v1.
 		if err != nil {
 			return nil, err
 		}
+		results = append(results, podGroupState.ScheduledPods()...)
+	}
+	return results, nil
+}
+
+// getOccupyingPods returns the scheduled and assumed pods that make the group hold a domain of
+// its parent's Children constraint: its own, and those of descendants whose API object was deleted.
+// It uses the same traversal as the sibling count in getChildPlacementConstraint.
+func (pl *TopologyPlacement) getOccupyingPods(podGroup fwk.PodGroupInfo) ([]*v1.Pod, error) {
+	podGroupStates, err := leafPodGroupStates(pl.handle.SnapshotSharedLister(), podGroup.GetKey())
+	if err != nil {
+		return nil, err
+	}
+	var results []*v1.Pod
+	for _, podGroupState := range podGroupStates {
 		results = append(results, podGroupState.ScheduledPods()...)
 	}
 	return results, nil

@@ -1,0 +1,158 @@
+/*
+Copyright The Kubernetes Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package topologyaware
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilfeature "k8s.io/apiserver/pkg/util/feature"
+	featuregatetesting "k8s.io/component-base/featuregate/testing"
+	"k8s.io/klog/v2"
+	"k8s.io/ktesting"
+	fwk "k8s.io/kube-scheduler/framework"
+	"k8s.io/kubernetes/pkg/features"
+	"k8s.io/kubernetes/pkg/scheduler/backend/cache"
+	"k8s.io/kubernetes/pkg/scheduler/framework"
+	"k8s.io/kubernetes/pkg/scheduler/framework/plugins/feature"
+	"k8s.io/kubernetes/pkg/scheduler/framework/runtime"
+	"k8s.io/kubernetes/pkg/scheduler/metrics"
+	st "k8s.io/kubernetes/pkg/scheduler/testing"
+)
+
+// TestGeneratePlacementsDuringReplacement builds the scheduler cache from events, takes a snapshot
+// and generates placements, for groups whose predecessor was deleted while its pod still runs.
+func TestGeneratePlacementsDuringReplacement(t *testing.T) {
+	metrics.Register()
+	groupPod := func(name, group, node string) *v1.Pod {
+		return st.MakePod().Name(name).UID(name).Namespace(testNamespace).Node(node).PodGroupName(group).Obj()
+	}
+	root := compositeWithConstraints("root", "", childrenConstraint("rack", 1))
+	mid := compositeWithConstraints("mid", "root")
+	oldLeaf := childPodGroup("leaf-old", "mid")
+	newLeaf := childPodGroup("leaf-new", "mid")
+	oldChild := childPodGroup("pg-old", "root")
+	newChild := childPodGroup("pg-new", "root")
+	terminatingChild := oldChild.DeepCopy()
+	terminatingChild.DeletionTimestamp = &metav1.Time{}
+	terminatingChild.Finalizers = []string{"scheduling.k8s.io/podgroup-protection"}
+
+	tests := map[string]struct {
+		events             func(t *testing.T, logger klog.Logger, c cache.Cache)
+		target             fwk.PodGroupInfo
+		wantPlacementNodes map[string][]string
+	}{
+		"composite child keeps the rack of its deleted leaf while the leaf's pod runs": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(mid))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(oldLeaf))
+				if err := c.AddPod(logger, groupPod("leaf-old-0", "leaf-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(oldLeaf))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newLeaf))
+			},
+			target:             makePodGroupInfoFromCPG(mid),
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}},
+		},
+		"sibling of a deleted child skips its rack while the child's pod runs": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(oldChild))
+				if err := c.AddPod(logger, groupPod("pg-old-0", "pg-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(oldChild))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		// A scheduler that starts after the deletion was requested lists the objects that still exist.
+		// The protection finalizer keeps a PodGroup until its last non-terminal pod is gone.
+		"cache built after a restart: terminating child kept by its finalizer still holds its rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(terminatingChild))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+				if err := c.AddPod(logger, groupPod("pg-old-0", "pg-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+				features.GenericWorkload:                 true,
+				features.TopologyAwareWorkloadScheduling: true,
+				features.CompositePodGroup:               true,
+				features.TopologyChildPlacement:          true,
+			})
+			logger, tCtx := ktesting.NewTestContext(t)
+
+			c := cache.New(tCtx, nil, true, true)
+			nodes := childPlacementNodes()
+			for _, node := range nodes {
+				c.AddNode(logger, node)
+			}
+			tt.events(t, logger, c)
+			snapshot := cache.NewEmptySnapshot()
+			if err := c.UpdateSnapshot(logger, snapshot); err != nil {
+				t.Fatal(err)
+			}
+
+			fh, err := runtime.NewFramework(tCtx, nil, nil, runtime.WithSnapshotSharedLister(snapshot))
+			if err != nil {
+				t.Fatal(err)
+			}
+			pl, err := New(tCtx, nil, fh, feature.NewSchedulerFeaturesFromGates(utilfeature.DefaultFeatureGate))
+			if err != nil {
+				t.Fatal(err)
+			}
+			placement := &fwk.Placement{Name: initialChildTestPlacement}
+			for _, node := range nodes {
+				ni := framework.NewNodeInfo()
+				ni.SetNode(node)
+				placement.Nodes = append(placement.Nodes, ni)
+			}
+
+			result, status := pl.GeneratePlacements(tCtx, framework.NewCycleState(), tt.target, placement)
+			if !status.IsSuccess() {
+				t.Fatalf("unexpected status: %v", status.AsError())
+			}
+			got := make(map[string][]string)
+			for _, p := range result.Placements {
+				for _, n := range p.Nodes {
+					got[p.Name] = append(got[p.Name], n.Node().Name)
+				}
+				slices.Sort(got[p.Name])
+			}
+			if diff := cmp.Diff(tt.wantPlacementNodes, got); diff != "" {
+				t.Errorf("unexpected placements (-want,+got):\n%s", diff)
+			}
+		})
+	}
+}
