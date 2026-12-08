@@ -1334,6 +1334,23 @@ func (m *TopologyConstraint) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if m.GroupSelector != nil {
+		{
+			size, err := m.GroupSelector.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintGenerated(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.MaxPodsPerDomain != nil {
+		i = encodeVarintGenerated(dAtA, i, uint64(*m.MaxPodsPerDomain))
+		i--
+		dAtA[i] = 0x20
+	}
 	if m.MaxGroupsPerDomain != nil {
 		i = encodeVarintGenerated(dAtA, i, uint64(*m.MaxGroupsPerDomain))
 		i--
@@ -2066,6 +2083,13 @@ func (m *TopologyConstraint) Size() (n int) {
 	if m.MaxGroupsPerDomain != nil {
 		n += 1 + sovGenerated(uint64(*m.MaxGroupsPerDomain))
 	}
+	if m.MaxPodsPerDomain != nil {
+		n += 1 + sovGenerated(uint64(*m.MaxPodsPerDomain))
+	}
+	if m.GroupSelector != nil {
+		l = m.GroupSelector.Size()
+		n += 1 + l + sovGenerated(uint64(l))
+	}
 	return n
 }
 
@@ -2519,6 +2543,8 @@ func (this *TopologyConstraint) String() string {
 		`Key:` + fmt.Sprintf("%v", this.Key) + `,`,
 		`Scope:` + valueToStringGenerated(this.Scope) + `,`,
 		`MaxGroupsPerDomain:` + valueToStringGenerated(this.MaxGroupsPerDomain) + `,`,
+		`MaxPodsPerDomain:` + valueToStringGenerated(this.MaxPodsPerDomain) + `,`,
+		`GroupSelector:` + strings.Replace(fmt.Sprintf("%v", this.GroupSelector), "LabelSelector", "v1.LabelSelector", 1) + `,`,
 		`}`,
 	}, "")
 	return s
@@ -6106,6 +6132,62 @@ func (m *TopologyConstraint) Unmarshal(dAtA []byte) error {
 				}
 			}
 			m.MaxGroupsPerDomain = &v
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxPodsPerDomain", wireType)
+			}
+			var v int32
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.MaxPodsPerDomain = &v
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GroupSelector", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.GroupSelector == nil {
+				m.GroupSelector = &v1.LabelSelector{}
+			}
+			if err := m.GroupSelector.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipGenerated(dAtA[iNdEx:])

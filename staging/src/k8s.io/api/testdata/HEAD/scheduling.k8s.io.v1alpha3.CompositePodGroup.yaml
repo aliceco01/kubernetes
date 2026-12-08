@@ -42,8 +42,17 @@ spec:
   priorityClassName: priorityClassNameValue
   schedulingConstraints:
     topology:
-    - key: keyValue
+    - groupSelector:
+        matchExpressions:
+        - key: keyValue
+          operator: operatorValue
+          values:
+          - valuesValue
+        matchLabels:
+          matchLabelsKey: matchLabelsValue
+      key: keyValue
       maxGroupsPerDomain: 3
+      maxPodsPerDomain: 4
       scope: scopeValue
   schedulingPolicy:
     basic: {}

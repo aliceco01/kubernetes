@@ -63,7 +63,22 @@
             {
               "key": "keyValue",
               "scope": "scopeValue",
-              "maxGroupsPerDomain": 3
+              "maxGroupsPerDomain": 3,
+              "maxPodsPerDomain": 4,
+              "groupSelector": {
+                "matchLabels": {
+                  "matchLabelsKey": "matchLabelsValue"
+                },
+                "matchExpressions": [
+                  {
+                    "key": "keyValue",
+                    "operator": "operatorValue",
+                    "values": [
+                      "valuesValue"
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
@@ -97,7 +112,22 @@
             {
               "key": "keyValue",
               "scope": "scopeValue",
-              "maxGroupsPerDomain": 3
+              "maxGroupsPerDomain": 3,
+              "maxPodsPerDomain": 4,
+              "groupSelector": {
+                "matchLabels": {
+                  "matchLabelsKey": "matchLabelsValue"
+                },
+                "matchExpressions": [
+                  {
+                    "key": "keyValue",
+                    "operator": "operatorValue",
+                    "values": [
+                      "valuesValue"
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
@@ -122,7 +152,22 @@
                 {
                   "key": "keyValue",
                   "scope": "scopeValue",
-                  "maxGroupsPerDomain": 3
+                  "maxGroupsPerDomain": 3,
+                  "maxPodsPerDomain": 4,
+                  "groupSelector": {
+                    "matchLabels": {
+                      "matchLabelsKey": "matchLabelsValue"
+                    },
+                    "matchExpressions": [
+                      {
+                        "key": "keyValue",
+                        "operator": "operatorValue",
+                        "values": [
+                          "valuesValue"
+                        ]
+                      }
+                    ]
+                  }
                 }
               ]
             },

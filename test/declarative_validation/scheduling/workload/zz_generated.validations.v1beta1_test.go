@@ -153,6 +153,9 @@ func init() {
 			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].maxPodsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
 			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].scope": {
 				{ErrorType: "FieldValueNotSupported"},
 			},
@@ -191,6 +194,9 @@ func init() {
 				{ErrorType: "FieldValueRequired"},
 			},
 			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].scope": {
@@ -280,6 +286,9 @@ func init() {
 				{ErrorType: "FieldValueRequired"},
 			},
 			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].scope": {

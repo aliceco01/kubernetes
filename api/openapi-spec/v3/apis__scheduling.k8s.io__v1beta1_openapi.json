@@ -157,7 +157,7 @@
         "description": "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
         "properties": {
           "topology": {
-            "description": "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
+            "description": "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
             "items": {
               "$ref": "#/components/schemas/io.k8s.api.scheduling.v1beta1.TopologyConstraint"
             },
@@ -534,7 +534,7 @@
         "description": "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
         "properties": {
           "topology": {
-            "description": "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+            "description": "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
             "items": {
               "$ref": "#/components/schemas/io.k8s.api.scheduling.v1beta1.TopologyConstraint"
             },
@@ -758,18 +758,31 @@
       "io.k8s.api.scheduling.v1beta1.TopologyConstraint": {
         "description": "TopologyConstraint defines a topology constraint for a PodGroup.",
         "properties": {
+          "groupSelector": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector"
+              }
+            ],
+            "description": "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled."
+          },
           "key": {
             "default": "",
             "description": "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
             "type": "string"
           },
           "maxGroupsPerDomain": {
-            "description": "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+            "description": "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxPodsPerDomain": {
+            "description": "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
             "format": "int32",
             "type": "integer"
           },
           "scope": {
-            "description": "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+            "description": "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.",
             "type": "string"
           }
         },
@@ -1152,6 +1165,56 @@
       },
       "io.k8s.apimachinery.pkg.apis.meta.v1.FieldsV1": {
         "description": "FieldsV1 stores a set of fields in a data structure like a Trie, in JSON format.\n\nEach key is either a '.' representing the field itself, and will always map to an empty set, or a string representing a sub-field or item. The string will follow one of these four formats: 'f:<name>', where <name> is the name of a field in a struct, or key in a map 'v:<value>', where <value> is the exact json formatted value of a list item 'i:<index>', where <index> is position of a item in a list 'k:<keys>', where <keys> is a map of  a list item's key fields to their unique values If a key maps to an empty Fields value, the field that key represents is part of the set.\n\nThe exact format is defined in sigs.k8s.io/structured-merge-diff",
+        "type": "object"
+      },
+      "io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector": {
+        "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
+        "properties": {
+          "matchExpressions": {
+            "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
+            "items": {
+              "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement"
+            },
+            "type": "array",
+            "x-kubernetes-list-type": "atomic"
+          },
+          "matchLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
+            "type": "object"
+          }
+        },
+        "type": "object",
+        "x-kubernetes-map-type": "atomic"
+      },
+      "io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement": {
+        "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
+        "properties": {
+          "key": {
+            "default": "",
+            "description": "key is the label key that the selector applies to.",
+            "type": "string"
+          },
+          "operator": {
+            "default": "",
+            "description": "operator represents a key's relationship to a set of values. Valid operators are In, NotIn, Exists and DoesNotExist.",
+            "type": "string"
+          },
+          "values": {
+            "description": "values is an array of string values. If the operator is In or NotIn, the values array must be non-empty. If the operator is Exists or DoesNotExist, the values array must be empty. This array is replaced during a strategic merge patch.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-kubernetes-list-type": "atomic"
+          }
+        },
+        "required": [
+          "key",
+          "operator"
+        ],
         "type": "object"
       },
       "io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta": {

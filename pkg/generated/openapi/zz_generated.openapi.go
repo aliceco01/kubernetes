@@ -58066,7 +58066,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
+							Description: "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58581,7 +58581,7 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+							Description: "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58921,23 +58921,38 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.Referenc
 					},
 					"scope": {
 						SchemaProps: spec.SchemaProps{
-							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Peers\"` limits how many groups, selected by labels, share a domain with this group.\n - `\"Pods\"` limits how many pods of a PodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
 							Type:        []string{"string"},
 							Format:      "",
-							Enum:        []interface{}{"Children", "Self"},
+							Enum:        []interface{}{"Children", "Peers", "Pods", "Self"},
 						},
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"integer"},
 							Format:      "int32",
+						},
+					},
+					"maxPodsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"integer"},
+							Format:      "int32",
+						},
+					},
+					"groupSelector": {
+						SchemaProps: spec.SchemaProps{
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},
 				},
 				Required: []string{"key"},
 			},
 		},
+		Dependencies: []string{
+			metav1.LabelSelector{}.OpenAPIModelName()},
 	}
 }
 
@@ -59385,7 +59400,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
+							Description: "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -59900,7 +59915,7 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+							Description: "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -60356,23 +60371,38 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref common.Reference
 					},
 					"scope": {
 						SchemaProps: spec.SchemaProps{
-							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Peers\"` limits how many groups, selected by labels, share a domain with this group.\n - `\"Pods\"` limits how many pods of a PodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
 							Type:        []string{"string"},
 							Format:      "",
-							Enum:        []interface{}{"Children", "Self"},
+							Enum:        []interface{}{"Children", "Peers", "Pods", "Self"},
 						},
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"integer"},
 							Format:      "int32",
+						},
+					},
+					"maxPodsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"integer"},
+							Format:      "int32",
+						},
+					},
+					"groupSelector": {
+						SchemaProps: spec.SchemaProps{
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},
 				},
 				Required: []string{"key"},
 			},
 		},
+		Dependencies: []string{
+			metav1.LabelSelector{}.OpenAPIModelName()},
 	}
 }
 

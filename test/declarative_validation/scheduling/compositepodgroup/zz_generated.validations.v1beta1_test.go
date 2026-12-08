@@ -99,6 +99,9 @@ func init() {
 			"spec.schedulingConstraints.topology[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
+			"spec.schedulingConstraints.topology[*].maxPodsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
 			"spec.schedulingConstraints.topology[*].scope": {
 				{ErrorType: "FieldValueNotSupported"},
 			},

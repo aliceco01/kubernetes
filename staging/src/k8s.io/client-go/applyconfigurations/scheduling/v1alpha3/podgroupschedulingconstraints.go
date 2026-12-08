@@ -24,7 +24,7 @@ package v1alpha3
 // PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.
 type PodGroupSchedulingConstraintsApplyConfiguration struct {
 	// topology defines the topology constraints for the pod group.
-	// Currently only a single topology constraint can be specified. This may change in the future.
+	// At most one constraint of each scope can be specified: Self, Pods and Peers.
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
 }
 

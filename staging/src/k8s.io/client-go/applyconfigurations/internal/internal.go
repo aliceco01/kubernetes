@@ -16304,11 +16304,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.TopologyConstraint
   map:
     fields:
+    - name: groupSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
     - name: key
       type:
         scalar: string
       default: ""
     - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: maxPodsPerDomain
       type:
         scalar: numeric
     - name: scope
@@ -16810,11 +16816,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.TopologyConstraint
   map:
     fields:
+    - name: groupSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
     - name: key
       type:
         scalar: string
       default: ""
     - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: maxPodsPerDomain
       type:
         scalar: numeric
     - name: scope

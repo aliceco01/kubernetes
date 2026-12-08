@@ -735,6 +735,16 @@ func (in *TopologyConstraint) DeepCopyInto(out *TopologyConstraint) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.MaxPodsPerDomain != nil {
+		in, out := &in.MaxPodsPerDomain, &out.MaxPodsPerDomain
+		*out = new(int32)
+		**out = **in
+	}
+	if in.GroupSelector != nil {
+		in, out := &in.GroupSelector, &out.GroupSelector
+		*out = new(v1.LabelSelector)
+		(*in).DeepCopyInto(*out)
+	}
 	return
 }
 

@@ -101,7 +101,7 @@ func (CompositePodGroupList) SwaggerDoc() map[string]string {
 
 var map_CompositePodGroupSchedulingConstraints = map[string]string{
 	"":         "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
-	"topology": "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
+	"topology": "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
 }
 
 func (CompositePodGroupSchedulingConstraints) SwaggerDoc() map[string]string {
@@ -223,7 +223,7 @@ func (PodGroupResourceClaimStatus) SwaggerDoc() map[string]string {
 
 var map_PodGroupSchedulingConstraints = map[string]string{
 	"":         "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
-	"topology": "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+	"topology": "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
 }
 
 func (PodGroupSchedulingConstraints) SwaggerDoc() map[string]string {
@@ -325,8 +325,10 @@ func (SingleDisruptionMode) SwaggerDoc() map[string]string {
 var map_TopologyConstraint = map[string]string{
 	"":                   "TopologyConstraint defines a topology constraint for a PodGroup.",
 	"key":                "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
-	"scope":              "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.",
-	"maxGroupsPerDomain": "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"scope":              "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"maxGroupsPerDomain": "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"maxPodsPerDomain":   "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"groupSelector":      "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 }
 
 func (TopologyConstraint) SwaggerDoc() map[string]string {
