@@ -447,7 +447,7 @@ func (p *PodGroupSchedulingAlgorithm) podGroupSchedulingPlacementAlgorithm(ctx c
 	if !status.IsSuccess() {
 		return &PodGroupScheduledResult{
 			podGroupInfo: podGroupInfo,
-			status:       status,
+			status:       placementGenerationStatus(status),
 		}
 	}
 	metrics.RecordGeneratedPlacements(schedFwk.ProfileName(), metrics.EntityTypeToLabel(podGroupInfo.GetType()), len(placements))
@@ -568,7 +568,7 @@ func (p *PodGroupSchedulingAlgorithm) compositePodGroupSchedulingPlacementAlgori
 	if !status.IsSuccess() {
 		return &PodGroupScheduledResult{
 			podGroupInfo: podGroupInfo,
-			status:       status,
+			status:       placementGenerationStatus(status),
 		}
 	}
 	metrics.RecordGeneratedPlacements(schedFwk.ProfileName(), metrics.EntityTypeToLabel(podGroupInfo.GetType()), len(placements))
@@ -689,6 +689,16 @@ func (p *PodGroupSchedulingAlgorithm) evaluateCompositePlacement(ctx context.Con
 	}
 	metrics.ObservePlacementEvaluation(evaluationResult, schedFwk.ProfileName(), metrics.EntityTypeToLabel(podGroupInfo.GetType()), metrics.SinceInSeconds(evaluationStart))
 	return result, subtreeResult
+}
+
+// placementGenerationStatus wraps a rejection from PlacementGenerate plugins in a podGroupFitError,
+// so the group's pods are handled as unschedulable with the rejecting plugin recorded, instead of
+// as a scheduling error. Errors are returned unchanged.
+func placementGenerationStatus(status *fwk.Status) *fwk.Status {
+	if !status.IsRejected() {
+		return status
+	}
+	return fwk.NewStatus(status.Code()).WithError(newPodGroupPlacementFitError(status, 0))
 }
 
 // randShufflePlacements is the default placement shuffler, randomizing placement order in place.

@@ -250,6 +250,10 @@ type PodGroupState interface {
 type CompositePodGroupState interface {
 	// GetChildren returns the keys of child groups.
 	GetChildren() []EntityKey
+	// GetDetachedChildren returns the keys of former child groups whose API object was deleted
+	// while the scheduler still tracks pods for them, for example pods that are terminating.
+	// It is always empty unless the TopologyChildPlacement feature gate is enabled.
+	GetDetachedChildren() []EntityKey
 }
 
 // RootGroupReadiness holds the resolved root GenericPodGroup and its readiness state.

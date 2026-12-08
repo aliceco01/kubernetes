@@ -31,8 +31,10 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/wait"
+	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	"k8s.io/klog/v2"
 	fwk "k8s.io/kube-scheduler/framework"
+	"k8s.io/kubernetes/pkg/features"
 	"k8s.io/kubernetes/pkg/scheduler/framework"
 	apicalls "k8s.io/kubernetes/pkg/scheduler/framework/api_calls"
 	"k8s.io/kubernetes/pkg/scheduler/metrics"
@@ -86,6 +88,11 @@ type cacheImpl struct {
 	genericWorkloadEnabled bool
 	// compositePodGroupEnabled stores the CompositePodGroup feature gate value.
 	compositePodGroupEnabled bool
+	// topologyChildPlacementEnabled stores the TopologyChildPlacement feature gate value.
+	topologyChildPlacementEnabled bool
+	// detachedParents maps a group whose API object was deleted, and whose state is still
+	// in the cache, to the parent it was a child of. Only used with TopologyChildPlacement.
+	detachedParents map[fwk.EntityKey]fwk.EntityKey
 	// apiDispatcher is used for the methods that are expected to send API calls.
 	// It's non-nil only if the SchedulerAsyncAPICalls feature gate is enabled.
 	apiDispatcher fwk.APIDispatcher
@@ -119,6 +126,9 @@ func newCache(ctx context.Context, period time.Duration, apiDispatcher fwk.APIDi
 		compositePodGroupEnabled: compositePodGroupEnabled,
 		apiDispatcher:            apiDispatcher,
 		pvcRefCountsDelta:        make(map[string]int),
+
+		topologyChildPlacementEnabled: compositePodGroupEnabled && utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement),
+		detachedParents:               make(map[fwk.EntityKey]fwk.EntityKey),
 	}
 }
 
@@ -951,7 +961,47 @@ func (cache *cacheImpl) removePodGroupMember(pod *v1.Pod) {
 		// podGroupState can exist without the member pods, but when the PodGroup object exists.
 		// Only when there are no member pods and the PodGroup object is removed, the podGroupState can be removed.
 		delete(cache.podGroupStates, key)
+		cache.releaseDetached(key)
 	}
+}
+
+// releaseDetached drops the link between a group whose state left the cache and the parent
+// it was detached from. Assumes that the cache lock is already held.
+func (cache *cacheImpl) releaseDetached(key fwk.EntityKey) {
+	parentKey, detached := cache.detachedParents[key]
+	if !detached {
+		return
+	}
+	delete(cache.detachedParents, key)
+	if parent, exists := cache.compositePodGroupStates[parentKey]; exists {
+		parent.removeDetachedChild(key)
+		cache.deleteCompositePodGroupStateIfEmpty(parentKey)
+	}
+}
+
+// deleteCompositePodGroupStateIfEmpty removes the composite pod group state once it has
+// no API object, no children and no detached children. Assumes that the cache lock is already held.
+func (cache *cacheImpl) deleteCompositePodGroupStateIfEmpty(key fwk.EntityKey) {
+	cpgs, exists := cache.compositePodGroupStates[key]
+	if !exists || !cpgs.empty() {
+		return
+	}
+	delete(cache.compositePodGroupStates, key)
+	cache.releaseDetached(key)
+}
+
+// hasGroupState reports whether the cache still holds state for the group.
+// Assumes that the cache lock is already held.
+func (cache *cacheImpl) hasGroupState(key fwk.EntityKey) bool {
+	switch key.GetType() {
+	case fwk.PodGroupKeyType:
+		_, exists := cache.podGroupStates[key]
+		return exists
+	case fwk.CompositePodGroupKeyType:
+		_, exists := cache.compositePodGroupStates[key]
+		return exists
+	}
+	return false
 }
 
 // assumePodGroupMember marks the pod as assumed in its pod group state.
@@ -1158,6 +1208,8 @@ func (cache *cacheImpl) AddGenericPodGroup(gpg *fwk.GenericPodGroup) {
 	if !cache.compositePodGroupEnabled {
 		return
 	}
+	// A group recreated under the same name is a regular child again.
+	cache.releaseDetached(key)
 	parentKey, hasParent := gpg.GetParentKey()
 	if !hasParent {
 		return
@@ -1210,10 +1262,17 @@ func (cache *cacheImpl) RemoveGenericPodGroup(logger klog.Logger, gpg *fwk.Gener
 		if parentKey, hasParent := gpg.GetParentKey(); hasParent {
 			if parent, exists := cache.compositePodGroupStates[parentKey]; exists {
 				parent.removeChild(key)
-				if parent.empty() {
+				// Runs after the group's own state is updated below, and before the lock is released.
+				defer func() {
+					// Pods of a deleted child keep holding their topology domain until they are gone,
+					// so the parent keeps track of the child while its state is in the cache.
+					if cache.topologyChildPlacementEnabled && cache.hasGroupState(key) {
+						parent.addDetachedChild(key)
+						cache.detachedParents[key] = parentKey
+					}
 					// A state entry can exist without the API object as long as member pods or children exist.
-					delete(cache.compositePodGroupStates, parentKey)
-				}
+					cache.deleteCompositePodGroupStateIfEmpty(parentKey)
+				}()
 			}
 		}
 	}
@@ -1238,9 +1297,7 @@ func (cache *cacheImpl) RemoveGenericPodGroup(logger klog.Logger, gpg *fwk.Gener
 			return
 		}
 		cpgs.removeCompositePodGroup()
-		if cpgs.empty() {
-			delete(cache.compositePodGroupStates, key)
-		}
+		cache.deleteCompositePodGroupStateIfEmpty(key)
 	}
 }
 

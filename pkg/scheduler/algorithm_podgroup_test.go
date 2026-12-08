@@ -538,7 +538,8 @@ func TestPodGroupSchedulingPlacementAlgorithm(t *testing.T) {
 				generatePlacementsResult: map[fwk.EntityKey]map[string][]string{},
 			},
 			expectedResult: PodGroupScheduledResult{
-				status: fwk.NewStatus(fwk.Unschedulable, "no feasible placements found").WithPlugin("FakePlacementPlugin_Ordered"),
+				status: fwk.NewStatus(fwk.Unschedulable).WithError(newPodGroupPlacementFitError(
+					fwk.NewStatus(fwk.Unschedulable, "no feasible placements found").WithPlugin("FakePlacementPlugin_Ordered"), 0)),
 			},
 		},
 		"when all placements are infeasible, returns unschedulable": {

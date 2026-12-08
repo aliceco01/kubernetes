@@ -160,6 +160,10 @@ func (c *compositePodGroupStateContract) GetChildren() []fwk.EntityKey {
 	return nil
 }
 
+func (c *compositePodGroupStateContract) GetDetachedChildren() []fwk.EntityKey {
+	return nil
+}
+
 type resourceSliceListerContract struct{}
 
 func (c *resourceSliceListerContract) ListWithDeviceTaintRules() ([]*draapi.ResourceSlice, error) {

@@ -227,11 +227,15 @@ type compositePodGroupStateData struct {
 	compositePodGroup *schedulingv1beta1.CompositePodGroup
 	// children tracks all keys for child pod groups and composite pod groups.
 	children sets.Set[fwk.EntityKey]
+	// detachedChildren tracks children whose API object was deleted while the cache
+	// still holds pods (or children) for them, for example pods that are terminating.
+	detachedChildren sets.Set[fwk.EntityKey]
 }
 
 func newCompositePodGroupStateData() compositePodGroupStateData {
 	return compositePodGroupStateData{
-		children: sets.New[fwk.EntityKey](),
+		children:         sets.New[fwk.EntityKey](),
+		detachedChildren: sets.New[fwk.EntityKey](),
 	}
 }
 
@@ -245,12 +249,13 @@ func (d *compositePodGroupStateData) clone() compositePodGroupStateData {
 		generation:        d.generation,
 		compositePodGroup: d.compositePodGroup,
 		children:          d.children.Clone(),
+		detachedChildren:  d.detachedChildren.Clone(),
 	}
 }
 
 // empty returns true when the composite pod group state contains no composite pod group.
 func (d *compositePodGroupStateData) empty() bool {
-	return d.compositePodGroup == nil && len(d.children) == 0
+	return d.compositePodGroup == nil && len(d.children) == 0 && len(d.detachedChildren) == 0
 }
 
 func (d *compositePodGroupStateData) setCompositePodGroup(compositePodGroup *schedulingv1beta1.CompositePodGroup) {
@@ -273,6 +278,27 @@ func (d *compositePodGroupStateData) addChild(child fwk.EntityKey) {
 func (d *compositePodGroupStateData) removeChild(child fwk.EntityKey) {
 	d.generation = nextPodGroupGeneration()
 	d.children.Delete(child)
+}
+
+// addDetachedChild records a child whose API object is gone but whose state is still in the cache.
+func (d *compositePodGroupStateData) addDetachedChild(child fwk.EntityKey) {
+	d.generation = nextPodGroupGeneration()
+	d.detachedChildren.Insert(child)
+}
+
+// removeDetachedChild removes a detached child from this group.
+func (d *compositePodGroupStateData) removeDetachedChild(child fwk.EntityKey) {
+	d.generation = nextPodGroupGeneration()
+	d.detachedChildren.Delete(child)
+}
+
+// getDetachedChildren returns all detached child groups for this group.
+func (d *compositePodGroupStateData) getDetachedChildren() []fwk.EntityKey {
+	var children []fwk.EntityKey
+	for child := range d.detachedChildren {
+		children = append(children, child)
+	}
+	return children
 }
 
 // getChildren returns all child groups for this group.
@@ -539,6 +565,15 @@ func (cpgs *compositePodGroupState) GetChildren() []fwk.EntityKey {
 	return cpgs.compositePodGroupStateData.getChildren()
 }
 
+// GetDetachedChildren returns the keys of children whose API object was deleted
+// while they still have pods or children in the cache.
+func (cpgs *compositePodGroupState) GetDetachedChildren() []fwk.EntityKey {
+	cpgs.lock.RLock()
+	defer cpgs.lock.RUnlock()
+
+	return cpgs.compositePodGroupStateData.getDetachedChildren()
+}
+
 // podGroupStateSnapshot is an immutable, point-in-time copy of a podGroupState.
 // It is taken before a pod group scheduling cycle and used to track states of pods
 // during the cycle without modifying the live state of pods.
@@ -605,4 +640,10 @@ type compositePodGroupStateSnapshot struct {
 // GetChildren returns the keys of the child groups.
 func (s *compositePodGroupStateSnapshot) GetChildren() []fwk.EntityKey {
 	return s.compositePodGroupStateData.getChildren()
+}
+
+// GetDetachedChildren returns the keys of children whose API object was deleted
+// while they still have pods or children in the snapshot.
+func (s *compositePodGroupStateSnapshot) GetDetachedChildren() []fwk.EntityKey {
+	return s.compositePodGroupStateData.getDetachedChildren()
 }
