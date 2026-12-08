@@ -18,6 +18,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -538,8 +539,7 @@ func TestPodGroupSchedulingPlacementAlgorithm(t *testing.T) {
 				generatePlacementsResult: map[fwk.EntityKey]map[string][]string{},
 			},
 			expectedResult: PodGroupScheduledResult{
-				status: fwk.NewStatus(fwk.Unschedulable).WithError(newPodGroupPlacementFitError(
-					fwk.NewStatus(fwk.Unschedulable, "no feasible placements found").WithPlugin("FakePlacementPlugin_Ordered"), 0)),
+				status: fwk.NewStatus(fwk.Unschedulable, "no feasible placements found").WithPlugin("FakePlacementPlugin_Ordered"),
 			},
 		},
 		"when all placements are infeasible, returns unschedulable": {
@@ -4158,6 +4158,7 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 		placementsCount   int
 		nodesCount        int
 		scopeNodesCount   int
+		childPlacement    bool
 		wantNumPlacements int
 	}{
 		{
@@ -4247,13 +4248,22 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 			placementsCount:   251,
 			nodesCount:        2510,
 			scopeNodesCount:   5000,
+			childPlacement:    true,
 			wantNumPlacements: 25,
+		},
+		{
+			name:              "default limit ignores scope while TopologyChildPlacement is disabled",
+			placementsCount:   251,
+			nodesCount:        2510,
+			scopeNodesCount:   5000,
+			wantNumPlacements: 138,
 		},
 		{
 			name:              "default limit keeps summed node count when placements overlap",
 			placementsCount:   1000,
 			nodesCount:        5000,
 			scopeNodesCount:   1000,
+			childPlacement:    true,
 			wantNumPlacements: 100,
 		},
 		{
@@ -4262,12 +4272,14 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 			placementsCount:   251,
 			nodesCount:        2510,
 			scopeNodesCount:   5000,
+			childPlacement:    true,
 			wantNumPlacements: 125,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, childPlacementGates(tt.childPlacement))
 			podGroupAlgorithm := NewPodGroupAlgorithm(nil, nil,
 				WithAlgorithmPercentageOfPlacementsToScore(tt.globalPercentage),
 			)
@@ -5142,4 +5154,39 @@ func TestRunRootSchedulingAlgorithm_AssumeSubtrees(t *testing.T) {
 			}
 		})
 	}
+}
+
+func childPlacementGates(enabled bool) featuregatetesting.FeatureOverrides {
+	return featuregatetesting.FeatureOverrides{
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.CompositePodGroup:               true,
+		features.TopologyChildPlacement:          enabled,
+	}
+}
+
+func TestPlacementGenerationStatus(t *testing.T) {
+	rejected := fwk.NewStatus(fwk.Unschedulable, "all domains are taken").WithPlugin("TopologyPlacement")
+	failed := fwk.AsStatus(errors.New("lister failed"))
+
+	t.Run("gate off: a rejection is returned unchanged", func(t *testing.T) {
+		featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, childPlacementGates(false))
+		if got := placementGenerationStatus(rejected); got != rejected {
+			t.Errorf("got %v, want the status unchanged", got)
+		}
+	})
+	t.Run("gate on: a rejection becomes a pod group fit error", func(t *testing.T) {
+		featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, childPlacementGates(true))
+		got := placementGenerationStatus(rejected)
+		var fitErr *podGroupFitError
+		if got.Code() != fwk.Unschedulable || !errors.As(got.AsError(), &fitErr) {
+			t.Errorf("got %v, want Unschedulable with a podGroupFitError", got)
+		}
+	})
+	t.Run("gate on: an error is returned unchanged", func(t *testing.T) {
+		featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, childPlacementGates(true))
+		if got := placementGenerationStatus(failed); got != failed {
+			t.Errorf("got %v, want the status unchanged", got)
+		}
+	})
 }
