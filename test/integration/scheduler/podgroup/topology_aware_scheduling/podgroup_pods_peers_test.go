@@ -1,0 +1,331 @@
+/*
+Copyright The Kubernetes Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package topologyawarescheduling
+
+import (
+	"fmt"
+	"testing"
+
+	v1 "k8s.io/api/core/v1"
+	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
+	utilfeature "k8s.io/apiserver/pkg/util/feature"
+	featuregatetesting "k8s.io/component-base/featuregate/testing"
+	"k8s.io/kubernetes/pkg/features"
+	"k8s.io/kubernetes/pkg/scheduler"
+	st "k8s.io/kubernetes/pkg/scheduler/testing"
+	schedulerutils "k8s.io/kubernetes/test/integration/scheduler"
+	stepsframework "k8s.io/kubernetes/test/integration/scheduler/podgroup/stepsframework"
+	"k8s.io/utils/ptr"
+)
+
+func withTopology(pg *schedulingv1beta1.PodGroup, constraints ...schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.PodGroup {
+	if pg.Spec.SchedulingConstraints == nil {
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{}
+	}
+	pg.Spec.SchedulingConstraints.Topology = append(pg.Spec.SchedulingConstraints.Topology, constraints...)
+	return pg
+}
+
+func podsScope(key string, maxPodsPerDomain int32) schedulingv1beta1.TopologyConstraint {
+	return schedulingv1beta1.TopologyConstraint{Key: key, Scope: ptr.To(schedulingv1beta1.TopologyConstraintScopePods), MaxPodsPerDomain: ptr.To(maxPodsPerDomain)}
+}
+
+func peersScope(key string, maxGroupsPerDomain int32, app string) schedulingv1beta1.TopologyConstraint {
+	return schedulingv1beta1.TopologyConstraint{
+		Key:                key,
+		Scope:              ptr.To(schedulingv1beta1.TopologyConstraintScopePeers),
+		MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
+		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},
+	}
+}
+
+// rootGang returns a gang PodGroup without a parent. app is its "app" label, empty for none.
+func rootGang(name, app string, minCount int32) *schedulingv1beta1.PodGroup {
+	w := st.MakePodGroup().Name(name).WorkloadRef("workload", "pg").MinCount(minCount).Priority(100)
+	if app != "" {
+		w = w.Label("app", app)
+	}
+	return w.Obj()
+}
+
+func rootBasic(name, app string) *schedulingv1beta1.PodGroup {
+	w := st.MakePodGroup().Name(name).WorkloadRef("workload", "pg").BasicPolicy().Priority(100)
+	if app != "" {
+		w = w.Label("app", app)
+	}
+	return w.Obj()
+}
+
+type maxPerDomain struct {
+	pods []string
+	key  string
+	max  int
+}
+
+func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
+	tests := []struct {
+		scenario
+		gateEnabled bool
+		// distinctDomains lists pod sets that must each sit in a different rack.
+		distinctDomains [][]string
+		// maxPerDomain limits how many of the listed pods may share a domain.
+		maxPerDomain *maxPerDomain
+	}{
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "Pods scope, gang: waits until there is a rack for every pod",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create 2 racks with 4 CPU each, enough capacity for 3 pods if they could share",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
+						},
+					},
+					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withTopology(rootGang("pg", "", 3), podsScope("rack", 1))},
+					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
+					{Name: "Verify no pod is scheduled: 3 pods need 3 racks", WaitForPodsUnschedulable: []string{"p1", "p2", "p3"}},
+					{Name: "Add a third rack", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r3", "rack-3", "zone-1", "4")}},
+					{Name: "Verify all pods are scheduled", WaitForPodsScheduled: []string{"p1", "p2", "p3"}},
+				},
+			},
+			distinctDomains: [][]string{{"p1"}, {"p2"}, {"p3"}},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "Pods scope, maxPodsPerDomain 2: a pod waits for a place and gets it when a pod of its group is deleted",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create rack-1 with 8 CPU and rack-2 with 4 CPU",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
+						},
+					},
+					{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withTopology(rootBasic("pg", ""), podsScope("rack", 2))},
+					{Name: "Create 4 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg"), makePod("p4", "pg")}},
+					{Name: "Verify 4 pods are scheduled", WaitForPodsScheduled: []string{"p1", "p2", "p3", "p4"}},
+					{Name: "Create a fifth pod", CreatePods: []*v1.Pod{makePod("p5", "pg")}},
+					{Name: "Verify it is not scheduled although rack-1 has free CPU", WaitForPodsUnschedulable: []string{"p5"}},
+					{Name: "Delete a pod of the group", DeletePods: []string{"p1"}},
+					{Name: "Verify the fifth pod is scheduled", WaitForPodsScheduled: []string{"p5"}},
+				},
+			},
+			maxPerDomain: &maxPerDomain{pods: []string{"p2", "p3", "p4", "p5"}, key: "rack", max: 2},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "Pods scope with Self on a coarser key: all pods in one zone, each in a rack of its own",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create zone-1 with 2 racks and zone-2 with 3 racks",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
+							makeNodeWithCPU("node-r3", "rack-3", "zone-2", "4"),
+							makeNodeWithCPU("node-r4", "rack-4", "zone-2", "4"),
+							makeNodeWithCPU("node-r5", "rack-5", "zone-2", "4"),
+						},
+					},
+					{
+						Name:           "Create a gang PodGroup of 3 in one zone with one pod per rack",
+						CreatePodGroup: withTopology(rootGang("pg", "", 3), schedulingv1beta1.TopologyConstraint{Key: "zone"}, podsScope("rack", 1)),
+					},
+					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
+					{Name: "Verify all pods are scheduled", WaitForPodsScheduled: []string{"p1", "p2", "p3"}},
+					{
+						Name:              "Verify the pods are in zone-2, the only zone with 3 racks",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"p1", "p2", "p3"}, Nodes: sets.New("node-r3", "node-r4", "node-r5")},
+					},
+				},
+			},
+			distinctDomains: [][]string{{"p1"}, {"p2"}, {"p3"}},
+		},
+		{
+			gateEnabled: false,
+			scenario: scenario{
+				name: "gate disabled: the Pods constraint is dropped on create and pods share a rack",
+				steps: []stepsframework.Step{
+					{Name: "Create 1 rack with 4 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4")}},
+					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withTopology(rootGang("pg", "", 3), podsScope("rack", 1))},
+					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
+					{Name: "Verify all pods are scheduled in the one rack", WaitForPodsScheduled: []string{"p1", "p2", "p3"}},
+				},
+			},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "Peers scope: groups without a common parent take a rack each, and a third waits for one",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create 2 racks with 8 CPU each, enough capacity for 3 groups of 2 CPU if they could share",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "8"),
+						},
+					},
+					{Name: "Create group a", CreatePodGroup: withTopology(rootGang("a", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create group b", CreatePodGroup: withTopology(rootGang("b", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create group c", CreatePodGroup: withTopology(rootGang("c", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create the pods of a and b", CreatePods: []*v1.Pod{makePod("a1", "a"), makePod("a2", "a"), makePod("b1", "b"), makePod("b2", "b")}},
+					{Name: "Verify a and b are scheduled", WaitForPodsScheduled: []string{"a1", "a2", "b1", "b2"}},
+					{Name: "Verify a is in one rack", VerifyAssignedInOneDomain: &stepsframework.VerifyAssignedInOneDomain{Pods: []string{"a1", "a2"}, TopologyKey: "rack"}},
+					{Name: "Verify b is in one rack", VerifyAssignedInOneDomain: &stepsframework.VerifyAssignedInOneDomain{Pods: []string{"b1", "b2"}, TopologyKey: "rack"}},
+					{Name: "Create the pods of c", CreatePods: []*v1.Pod{makePod("c1", "c"), makePod("c2", "c")}},
+					{Name: "Verify c is not scheduled although both racks have free CPU", WaitForPodsUnschedulable: []string{"c1", "c2"}},
+					{Name: "Delete the pods of a", DeletePods: []string{"a1", "a2"}},
+					{Name: "Verify c is scheduled", WaitForPodsScheduled: []string{"c1", "c2"}},
+				},
+			},
+			distinctDomains: [][]string{{"b1", "b2"}, {"c1", "c2"}},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "Peers scope: a selected group without a constraint of its own stays out of the rack",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create rack-1 with 8 CPU and rack-2 with 2 CPU",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "2"),
+						},
+					},
+					{Name: "Group a already runs one pod on rack-1", CreatePods: []*v1.Pod{makeAssignedGroupPod("a1", "a", "node-r1", "1")}},
+					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withTopology(rootGang("a", "", 1), peersScope("rack", 1, "x"))},
+					{Name: "Create group b, labeled x, without constraints", CreatePodGroup: rootGang("b", "x", 2)},
+					{Name: "Create group c, not labeled, without constraints", CreatePodGroup: rootGang("c", "", 2)},
+					{Name: "Create the pods of b, which fit rack-2 exactly", CreatePods: []*v1.Pod{makePod("b1", "b"), makePod("b2", "b")}},
+					{Name: "Verify b is scheduled", WaitForPodsScheduled: []string{"b1", "b2"}},
+					{
+						Name:              "Verify b is on rack-2 although rack-1 has more free CPU",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"b1", "b2"}, Nodes: sets.New("node-r2")},
+					},
+					{Name: "Create the pods of c", CreatePods: []*v1.Pod{makePod("c1", "c"), makePod("c2", "c")}},
+					{Name: "Verify c, which a does not select, is scheduled on rack-1", WaitForPodsScheduled: []string{"c1", "c2"}},
+					{
+						Name:              "Verify c shares rack-1 with a",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"c1", "c2"}, Nodes: sets.New("node-r1")},
+					},
+				},
+			},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name:         "CompositePodGroup disabled: Pods and Peers constraints on PodGroups are enforced",
+				featureGates: featuregatetesting.FeatureOverrides{features.CompositePodGroup: false},
+				steps: []stepsframework.Step{
+					{
+						Name: "Create 3 racks with 8 CPU each",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "8"),
+							makeNodeWithCPU("node-r3", "rack-3", "zone-1", "8"),
+						},
+					},
+					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withTopology(rootGang("a", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create group b, exclusive against groups labeled x", CreatePodGroup: withTopology(rootGang("b", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create group s with one pod per rack", CreatePodGroup: withTopology(rootGang("s", "", 3), podsScope("rack", 1))},
+					{
+						Name: "Create the pods",
+						CreatePods: []*v1.Pod{
+							makePod("a1", "a"), makePod("a2", "a"), makePod("b1", "b"), makePod("b2", "b"),
+							makePod("s1", "s"), makePod("s2", "s"), makePod("s3", "s"),
+						},
+					},
+					{Name: "Verify all pods are scheduled", WaitForPodsScheduled: []string{"a1", "a2", "b1", "b2", "s1", "s2", "s3"}},
+					{Name: "Verify a is in one rack", VerifyAssignedInOneDomain: &stepsframework.VerifyAssignedInOneDomain{Pods: []string{"a1", "a2"}, TopologyKey: "rack"}},
+					{Name: "Verify b is in one rack", VerifyAssignedInOneDomain: &stepsframework.VerifyAssignedInOneDomain{Pods: []string{"b1", "b2"}, TopologyKey: "rack"}},
+				},
+			},
+			distinctDomains: [][]string{{"a1", "a2"}, {"b1", "b2"}},
+			maxPerDomain:    &maxPerDomain{pods: []string{"s1", "s2", "s3"}, key: "rack", max: 1},
+		},
+		{
+			gateEnabled: false,
+			scenario: scenario{
+				name: "gate disabled: the Peers constraint is dropped on create and groups share a rack",
+				steps: []stepsframework.Step{
+					{Name: "Create 1 rack with 8 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8")}},
+					{Name: "Create group a", CreatePodGroup: withTopology(rootGang("a", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create group b", CreatePodGroup: withTopology(rootGang("b", "x", 2), peersScope("rack", 1, "x"))},
+					{Name: "Create the pods", CreatePods: []*v1.Pod{makePod("a1", "a"), makePod("a2", "a"), makePod("b1", "b"), makePod("b2", "b")}},
+					{Name: "Verify all pods are scheduled in the one rack", WaitForPodsScheduled: []string{"a1", "a2", "b1", "b2"}},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gates := featuregatetesting.FeatureOverrides{
+				features.CompositePodGroup:               true,
+				features.GenericWorkload:                 true,
+				features.TopologyAwareWorkloadScheduling: true,
+				features.TopologyChildPlacement:          tt.gateEnabled,
+			}
+			for gate, enabled := range tt.featureGates {
+				gates[gate] = enabled
+			}
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, gates)
+			testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-pods-peers",
+				scheduler.WithPodMaxBackoffSeconds(0),
+				scheduler.WithPodInitialBackoffSeconds(0),
+			)
+			if err := stepsframework.RunSteps(testCtx, t, testCtx.Namespace(), tt.steps); err != nil {
+				t.Fatal(err)
+			}
+			domainOf := func(podName, key string) string {
+				pod, err := testCtx.Client().CoreV1().Pods(testCtx.Namespace()).Get(testCtx, podName, metav1.GetOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				node, err := testCtx.Client().CoreV1().Nodes().Get(testCtx, pod.Spec.NodeName, metav1.GetOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return node.Labels[key]
+			}
+			seen := map[string]string{}
+			for _, group := range tt.distinctDomains {
+				domain := domainOf(group[0], "rack")
+				if other, ok := seen[domain]; ok {
+					t.Errorf("pods %v and %v share %s", group, other, domain)
+				}
+				seen[domain] = fmt.Sprint(group)
+			}
+			if tt.maxPerDomain != nil {
+				count := map[string]int{}
+				for _, pod := range tt.maxPerDomain.pods {
+					count[domainOf(pod, tt.maxPerDomain.key)]++
+				}
+				for domain, n := range count {
+					if n > tt.maxPerDomain.max {
+						t.Errorf("%d pods in %s, the limit is %d", n, domain, tt.maxPerDomain.max)
+					}
+				}
+			}
+		})
+	}
+}
