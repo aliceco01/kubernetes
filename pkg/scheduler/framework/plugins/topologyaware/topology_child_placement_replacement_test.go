@@ -101,6 +101,57 @@ func TestGeneratePlacementsDuringReplacement(t *testing.T) {
 			target:             makePodGroupInfoFromPG(newChild),
 			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
 		},
+		// Without the finalizer the object can be gone before the scheduler starts. The pod still names
+		// its group, but nothing links the group to a parent, so it counts against every parent in the namespace.
+		"cache built after a restart: child object already gone, its pod still holds the rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+				if err := c.AddPod(logger, groupPod("pg-old-0", "pg-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"cache built after a restart: pod listed before its group is not counted twice": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				if err := c.AddPod(logger, groupPod("pg-old-0", "pg-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(compositeWithConstraints("root", "", childrenConstraint("rack", 2))))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(oldChild))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"group without a parent deleted while the scheduler runs holds no rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				standalone := st.MakePodGroup().Name("standalone").Namespace(testNamespace).Obj()
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(standalone))
+				if err := c.AddPod(logger, groupPod("standalone-0", "standalone", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(standalone))
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"unobserved group in another namespace holds no rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(root))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(newChild))
+				other := st.MakePod().Name("other-0").UID("other-0").Namespace("other").Node("n1").PodGroupName("pg-old").Obj()
+				if err := c.AddPod(logger, other); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(newChild),
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
 	}
 
 	for name, tt := range tests {

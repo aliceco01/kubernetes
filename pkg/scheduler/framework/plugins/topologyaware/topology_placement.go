@@ -333,6 +333,24 @@ func (pl *TopologyPlacement) getChildPlacementConstraint(pgi fwk.PodGroupInfo) (
 			constraint.siblingsPerDomain[domain]++
 		}
 	}
+	// A pod group with running pods whose object was deleted before the scheduler started
+	// can have been a child of this parent. The link is gone with the object, so each such
+	// group in the namespace counts as a sibling until its pods are gone.
+	for _, podGroupState := range lister.PodGroupStates().ListUnobserved(pgi.GetNamespace()) {
+		domains := sets.New[string]()
+		for _, pod := range podGroupState.ScheduledPods() {
+			node, err := nodeInfos.Get(pod.Spec.NodeName)
+			if err != nil {
+				continue
+			}
+			if domain := node.Node().Labels[constraint.key]; domain != "" {
+				domains.Insert(domain)
+			}
+		}
+		for domain := range domains {
+			constraint.siblingsPerDomain[domain]++
+		}
+	}
 	return constraint, nil
 }
 

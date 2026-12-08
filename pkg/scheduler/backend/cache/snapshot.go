@@ -111,6 +111,9 @@ type Snapshot struct {
 	podGroupStates map[fwk.EntityKey]*podGroupStateSnapshot
 	// compositePodGroupStates maps a pod group key to a snapshot of its state, used during a pod group scheduling cycle.
 	compositePodGroupStates map[fwk.EntityKey]*compositePodGroupStateSnapshot
+	// unobservedPodGroups holds the pod groups that have pods while their API object
+	// was not seen since the scheduler started. It is replaced on every snapshot update.
+	unobservedPodGroups sets.Set[fwk.EntityKey]
 	// placementNodes stores nodes that are present in the current placement.
 	// If placement is not set, this is nil.
 	// It should only be set in the pod group scheduling cycle, when checking if pod group can be scheduled within the placement.
@@ -400,7 +403,7 @@ func (s *Snapshot) StorageInfos() fwk.StorageInfoLister {
 
 // PodGroupStates returns a PodGroupStateLister.
 func (s *Snapshot) PodGroupStates() fwk.PodGroupStateLister {
-	return &podGroupStateSnapshotLister{podGroupStates: s.podGroupStates}
+	return &podGroupStateSnapshotLister{podGroupStates: s.podGroupStates, unobservedPodGroups: s.unobservedPodGroups}
 }
 
 // PodGroups returns a PodGroupLister.
@@ -479,7 +482,23 @@ func (l *compositePodGroupStateSnapshotLister) Get(namespace string, name string
 var _ fwk.PodGroupStateLister = &podGroupStateSnapshotLister{}
 
 type podGroupStateSnapshotLister struct {
-	podGroupStates map[fwk.EntityKey]*podGroupStateSnapshot
+	podGroupStates      map[fwk.EntityKey]*podGroupStateSnapshot
+	unobservedPodGroups sets.Set[fwk.EntityKey]
+}
+
+// ListUnobserved returns the states of the pod groups in the namespace whose API object
+// the scheduler has not seen since it started.
+func (l *podGroupStateSnapshotLister) ListUnobserved(namespace string) []fwk.PodGroupState {
+	var states []fwk.PodGroupState
+	for key := range l.unobservedPodGroups {
+		if key.GetNamespace() != namespace {
+			continue
+		}
+		if state, ok := l.podGroupStates[key]; ok {
+			states = append(states, state)
+		}
+	}
+	return states
 }
 
 // Get returns the pod group state from the snapshot for the given pod group.

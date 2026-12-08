@@ -93,6 +93,9 @@ type cacheImpl struct {
 	// detachedParents maps a group whose API object was deleted, and whose state is still
 	// in the cache, to the parent it was a child of. Only used with TopologyChildPlacement.
 	detachedParents map[fwk.EntityKey]fwk.EntityKey
+	// unobservedPodGroups holds the pod groups that have pods in the cache while their API
+	// object was not seen since the scheduler started. Only used with TopologyChildPlacement.
+	unobservedPodGroups sets.Set[fwk.EntityKey]
 	// apiDispatcher is used for the methods that are expected to send API calls.
 	// It's non-nil only if the SchedulerAsyncAPICalls feature gate is enabled.
 	apiDispatcher fwk.APIDispatcher
@@ -129,6 +132,7 @@ func newCache(ctx context.Context, period time.Duration, apiDispatcher fwk.APIDi
 
 		topologyChildPlacementEnabled: compositePodGroupEnabled && utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement),
 		detachedParents:               make(map[fwk.EntityKey]fwk.EntityKey),
+		unobservedPodGroups:           sets.New[fwk.EntityKey](),
 	}
 }
 
@@ -349,6 +353,7 @@ func (cache *cacheImpl) updatePodGroupStateSnapshot(snapshot *Snapshot) {
 		}
 		snapshot.podGroupStates[key] = podGroupState.snapshot()
 	}
+	snapshot.unobservedPodGroups = cache.unobservedPodGroups.Clone()
 }
 
 // updateCompositePodGroupStateSnapshot updates the composite pod group state portion of the given snapshot.
@@ -929,9 +934,18 @@ func (cache *cacheImpl) addPodGroupMember(pod *v1.Pod) {
 	if !exists {
 		podGroupState = newPodGroupState()
 		cache.podGroupStates[key] = podGroupState
+		cache.markUnobserved(key)
 	}
 
 	podGroupState.addPod(pod)
+}
+
+// markUnobserved records a pod group whose state was created by a pod, before its API object was seen.
+// Assumes that the cache lock is already held.
+func (cache *cacheImpl) markUnobserved(key fwk.EntityKey) {
+	if cache.topologyChildPlacementEnabled {
+		cache.unobservedPodGroups.Insert(key)
+	}
 }
 
 // updatePodGroupMember updates the pod entry inside its pod group state.
@@ -961,6 +975,7 @@ func (cache *cacheImpl) removePodGroupMember(pod *v1.Pod) {
 		// podGroupState can exist without the member pods, but when the PodGroup object exists.
 		// Only when there are no member pods and the PodGroup object is removed, the podGroupState can be removed.
 		delete(cache.podGroupStates, key)
+		cache.unobservedPodGroups.Delete(key)
 		cache.releaseDetached(key)
 	}
 }
@@ -1013,6 +1028,7 @@ func (cache *cacheImpl) assumePodGroupMember(pod *v1.Pod) {
 		podGroupState = newPodGroupState()
 		podGroupState.allPods[pod.UID] = pod
 		cache.podGroupStates[key] = podGroupState
+		cache.markUnobserved(key)
 	}
 	podGroupState.assumePod(pod)
 }
@@ -1052,6 +1068,22 @@ func (l *podGroupStateListerImpl) Get(namespace, podGroupName string) (fwk.PodGr
 		return nil, fmt.Errorf("pod group state not found for pod group %s/%s", namespace, podGroupName)
 	}
 	return podGroupState, nil
+}
+
+func (l *podGroupStateListerImpl) ListUnobserved(namespace string) []fwk.PodGroupState {
+	l.cache.mu.RLock()
+	defer l.cache.mu.RUnlock()
+
+	var states []fwk.PodGroupState
+	for key := range l.cache.unobservedPodGroups {
+		if key.GetNamespace() != namespace {
+			continue
+		}
+		if state, exists := l.cache.podGroupStates[key]; exists {
+			states = append(states, state)
+		}
+	}
+	return states
 }
 
 // PodGroups returns the PodGroupLister for this cache.
@@ -1193,6 +1225,7 @@ func (cache *cacheImpl) AddGenericPodGroup(gpg *fwk.GenericPodGroup) {
 			cache.podGroupStates[key] = pgs
 		}
 		pgs.setPodGroup(gpg.PodGroup)
+		cache.unobservedPodGroups.Delete(key)
 	case fwk.CompositePodGroupKeyType:
 		cpgs, exists := cache.compositePodGroupStates[key]
 		if !exists {

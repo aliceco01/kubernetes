@@ -97,6 +97,11 @@ type MutableSnapshotSharedLister interface {
 type PodGroupStateLister interface {
 	// Get returns the PodGroupState of the given pod group.
 	Get(namespace string, podGroupName string) (PodGroupState, error)
+	// ListUnobserved returns the states of the pod groups in the namespace that have pods
+	// while the scheduler has not seen their PodGroup object since it started. Such a group
+	// was deleted before the scheduler started, so its place in a hierarchy is not known.
+	// It is always empty unless the TopologyChildPlacement feature gate is enabled.
+	ListUnobserved(namespace string) []PodGroupState
 }
 
 // CompositePodGroupLister provides read access to cached composite pod group objects.

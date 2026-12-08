@@ -108,6 +108,10 @@ func (c *podGroupListerContract) Get(_ string, _ string) (*schedulingv1beta1.Pod
 
 type podGroupStateListerContract struct{}
 
+func (c *podGroupStateListerContract) ListUnobserved(_ string) []fwk.PodGroupState {
+	return nil
+}
+
 func (c *podGroupStateListerContract) Get(_ string, _ string) (fwk.PodGroupState, error) {
 	return nil, nil
 }

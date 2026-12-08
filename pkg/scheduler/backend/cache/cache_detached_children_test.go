@@ -209,3 +209,101 @@ func TestCache_DetachedChildren(t *testing.T) {
 		})
 	}
 }
+
+func TestCache_UnobservedPodGroups(t *testing.T) {
+	const ns = "ns1"
+	key := fwk.PodGroupKey(ns, "pg")
+	pg := st.MakePodGroup().Name("pg").Namespace(ns).UID("pg").Obj()
+	pod := st.MakePod().Name("pg-0").UID("pg-0").Namespace(ns).Node("n1").PodGroupName("pg").Obj()
+
+	tests := []struct {
+		name   string
+		gateOn bool
+		run    func(t *testing.T, logger klog.Logger, cache *cacheImpl)
+		want   sets.Set[fwk.EntityKey]
+	}{
+		{
+			name:   "pod of a group whose object was never seen",
+			gateOn: true,
+			run: func(t *testing.T, logger klog.Logger, cache *cacheImpl) {
+				if err := cache.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: sets.New(key),
+		},
+		{
+			name:   "object arrives after the pod",
+			gateOn: true,
+			run: func(t *testing.T, logger klog.Logger, cache *cacheImpl) {
+				if err := cache.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+				cache.AddGenericPodGroup(fwk.NewGenericPodGroup(pg))
+			},
+			want: sets.New[fwk.EntityKey](),
+		},
+		{
+			name:   "object seen and then deleted while the pod runs",
+			gateOn: true,
+			run: func(t *testing.T, logger klog.Logger, cache *cacheImpl) {
+				cache.AddGenericPodGroup(fwk.NewGenericPodGroup(pg))
+				if err := cache.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+				cache.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(pg))
+			},
+			want: sets.New[fwk.EntityKey](),
+		},
+		{
+			name:   "last pod of an unobserved group is removed",
+			gateOn: true,
+			run: func(t *testing.T, logger klog.Logger, cache *cacheImpl) {
+				if err := cache.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+				if err := cache.RemovePod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: sets.New[fwk.EntityKey](),
+		},
+		{
+			name:   "gate off: nothing is tracked",
+			gateOn: false,
+			run: func(t *testing.T, logger klog.Logger, cache *cacheImpl) {
+				if err := cache.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: sets.New[fwk.EntityKey](),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+				features.GenericWorkload:                 true,
+				features.TopologyAwareWorkloadScheduling: true,
+				features.CompositePodGroup:               true,
+				features.TopologyChildPlacement:          tt.gateOn,
+			})
+			logger, ctx := ktesting.NewTestContext(t)
+			cache := newCache(ctx, time.Second, nil, true, true)
+			cache.AddNode(logger, st.MakeNode().Name("n1").Obj())
+			tt.run(t, logger, cache)
+			if diff := cmp.Diff(tt.want, cache.unobservedPodGroups); diff != "" {
+				t.Errorf("unobserved pod groups (-want,+got):\n%s", diff)
+			}
+			if got := len(cache.PodGroupStates().ListUnobserved(ns)); got != tt.want.Len() {
+				t.Errorf("ListUnobserved returned %d states, want %d", got, tt.want.Len())
+			}
+			snapshot := NewEmptySnapshot()
+			if err := cache.UpdateSnapshot(logger, snapshot); err != nil {
+				t.Fatal(err)
+			}
+			if got := len(snapshot.PodGroupStates().ListUnobserved(ns)); got != tt.want.Len() {
+				t.Errorf("snapshot ListUnobserved returned %d states, want %d", got, tt.want.Len())
+			}
+		})
+	}
+}
