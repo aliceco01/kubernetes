@@ -150,6 +150,12 @@ func init() {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].scope": {
+				{ErrorType: "FieldValueNotSupported"},
+			},
 			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingPolicy": {
 				{ErrorType: "FieldValueInvalid", Origin: "union"},
 			},
@@ -183,6 +189,12 @@ func init() {
 			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
+			},
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].scope": {
+				{ErrorType: "FieldValueNotSupported"},
 			},
 			"spec.compositePodGroupTemplates[*].schedulingPolicy": {
 				{ErrorType: "FieldValueInvalid", Origin: "union"},
@@ -266,6 +278,12 @@ func init() {
 			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
+			},
+			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].scope": {
+				{ErrorType: "FieldValueNotSupported"},
 			},
 			"spec.podGroupTemplates[*].schedulingPolicy": {
 				{ErrorType: "FieldValueInvalid", Origin: "union"},

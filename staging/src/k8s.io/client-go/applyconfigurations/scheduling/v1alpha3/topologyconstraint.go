@@ -18,6 +18,10 @@ limitations under the License.
 
 package v1alpha3
 
+import (
+	schedulingv1alpha3 "k8s.io/api/scheduling/v1alpha3"
+)
+
 // TopologyConstraintApplyConfiguration represents a declarative configuration of the TopologyConstraint type for use
 // with apply.
 //
@@ -30,6 +34,19 @@ type TopologyConstraintApplyConfiguration struct {
 	// so pods within the PodGroup cannot be scheduled onto them.
 	// Examples: "topology.kubernetes.io/rack"
 	Key *string `json:"key,omitempty"`
+	// scope selects what the constraint applies to.
+	// Self: all pods of this group are placed in a single domain of key.
+	// Children: limits how many direct children of this CompositePodGroup
+	// may have pods in the same domain of key. Only valid on a CompositePodGroup.
+	// Defaults to Self when unset.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	Scope *schedulingv1alpha3.TopologyConstraintScope `json:"scope,omitempty"`
+	// maxGroupsPerDomain is the maximum number of direct children of this
+	// CompositePodGroup that may have pods in the same domain of key.
+	// 1 places each child in a domain of its own.
+	// Required when scope is Children, forbidden otherwise.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty"`
 }
 
 // TopologyConstraintApplyConfiguration constructs a declarative configuration of the TopologyConstraint type for use with
@@ -43,5 +60,21 @@ func TopologyConstraint() *TopologyConstraintApplyConfiguration {
 // If called multiple times, the Key field is set to the value of the last call.
 func (b *TopologyConstraintApplyConfiguration) WithKey(value string) *TopologyConstraintApplyConfiguration {
 	b.Key = &value
+	return b
+}
+
+// WithScope sets the Scope field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Scope field is set to the value of the last call.
+func (b *TopologyConstraintApplyConfiguration) WithScope(value schedulingv1alpha3.TopologyConstraintScope) *TopologyConstraintApplyConfiguration {
+	b.Scope = &value
+	return b
+}
+
+// WithMaxGroupsPerDomain sets the MaxGroupsPerDomain field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the MaxGroupsPerDomain field is set to the value of the last call.
+func (b *TopologyConstraintApplyConfiguration) WithMaxGroupsPerDomain(value int32) *TopologyConstraintApplyConfiguration {
+	b.MaxGroupsPerDomain = &value
 	return b
 }

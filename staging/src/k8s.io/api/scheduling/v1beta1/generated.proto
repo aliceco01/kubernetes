@@ -125,11 +125,11 @@ message CompositePodGroupList {
 // CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.
 message CompositePodGroupSchedulingConstraints {
   // topology defines the topology constraints for the composite pod group.
-  // Currently only a single topology constraint can be specified. This may change in the future.
+  // At most two constraints can be specified: one with scope Self and one with scope Children.
   //
   // +optional
   // +k8s:optional
-  // +k8s:maxItems=1
+  // +k8s:maxItems=2
   // +listType=atomic
   // +k8s:listType=atomic
   repeated TopologyConstraint topology = 1;
@@ -894,6 +894,30 @@ message TopologyConstraint {
   // +k8s:required
   // +k8s:format=k8s-label-key
   optional string key = 1;
+
+  // scope selects what the constraint applies to.
+  // Self: all pods of this group are placed in a single domain of key.
+  // Children: limits how many direct children of this CompositePodGroup
+  // may have pods in the same domain of key. Only valid on a CompositePodGroup.
+  // Defaults to Self when unset.
+  // This field is only available when the TopologyChildPlacement feature gate is enabled.
+  //
+  // +featureGate=TopologyChildPlacement
+  // +optional
+  // +k8s:optional
+  optional string scope = 2;
+
+  // maxGroupsPerDomain is the maximum number of direct children of this
+  // CompositePodGroup that may have pods in the same domain of key.
+  // 1 places each child in a domain of its own.
+  // Required when scope is Children, forbidden otherwise.
+  // This field is only available when the TopologyChildPlacement feature gate is enabled.
+  //
+  // +featureGate=TopologyChildPlacement
+  // +optional
+  // +k8s:optional
+  // +k8s:minimum=1
+  optional int32 maxGroupsPerDomain = 3;
 }
 
 // TypedLocalObjectReference allows to reference typed object inside the same namespace.

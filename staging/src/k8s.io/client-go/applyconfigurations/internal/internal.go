@@ -16308,6 +16308,12 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
       default: ""
+    - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: scope
+      type:
+        scalar: string
 - name: io.k8s.api.scheduling.v1alpha3.TypedLocalObjectReference
   map:
     fields:
@@ -16808,6 +16814,12 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
       default: ""
+    - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: scope
+      type:
+        scalar: string
 - name: io.k8s.api.scheduling.v1beta1.TypedLocalObjectReference
   map:
     fields:

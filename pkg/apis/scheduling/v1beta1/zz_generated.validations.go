@@ -324,7 +324,7 @@ func Validate_CompositePodGroupSchedulingConstraints(
 			}
 			// call field-attached validations
 			earlyReturn := false
-			if e := validate.MaxItems(ctx, op, fldPath, obj, oldObj, 1).MarkShortCircuit(); len(e) != 0 {
+			if e := validate.MaxItems(ctx, op, fldPath, obj, oldObj, 2).MarkShortCircuit(); len(e) != 0 {
 				errs = append(errs, e...)
 				earlyReturn = true
 			}
@@ -2461,6 +2461,82 @@ func Validate_TopologyConstraint(
 				return &oldObj.Key
 			})
 		errs = append(errs, fn(fldPath.Child("key"), &obj.Key, oldVal, oldObj != nil)...)
+	}
+
+	{ // field schedulingv1beta1.TopologyConstraint.Scope
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *schedulingv1beta1.TopologyConstraintScope,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			// call the type's validation function
+			errs = append(errs, Validate_TopologyConstraintScope(ctx, op, fldPath, obj, oldObj)...)
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.TopologyConstraintScope {
+				return oldObj.Scope
+			})
+		errs = append(errs, fn(fldPath.Child("scope"), obj.Scope, oldVal, oldObj != nil)...)
+	}
+
+	{ // field schedulingv1beta1.TopologyConstraint.MaxGroupsPerDomain
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *int32,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			if e := validate.Minimum(ctx, op, fldPath, obj, oldObj, 1); len(e) != 0 {
+				errs = append(errs, e...)
+			}
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *schedulingv1beta1.TopologyConstraint) *int32 {
+				return oldObj.MaxGroupsPerDomain
+			})
+		errs = append(errs, fn(fldPath.Child("maxGroupsPerDomain"), obj.MaxGroupsPerDomain, oldVal, oldObj != nil)...)
+	}
+
+	return errs
+}
+
+var symbolsForTopologyConstraintScope = sets.New(schedulingv1beta1.TopologyConstraintScopeChildren, schedulingv1beta1.TopologyConstraintScopeSelf)
+
+// Validate_TopologyConstraintScope validates an instance of TopologyConstraintScope according
+// to declarative validation rules in the API schema.
+func Validate_TopologyConstraintScope(
+	ctx context.Context, op operation.Operation, fldPath *field.Path,
+	obj, oldObj *schedulingv1beta1.TopologyConstraintScope) (errs field.ErrorList) {
+
+	if e := validate.Enum(ctx, op, fldPath, obj, oldObj, symbolsForTopologyConstraintScope, nil); len(e) != 0 {
+		errs = append(errs, e...)
 	}
 
 	return errs

@@ -58,7 +58,9 @@
     "schedulingConstraints": {
       "topology": [
         {
-          "key": "keyValue"
+          "key": "keyValue",
+          "scope": "scopeValue",
+          "maxGroupsPerDomain": 3
         }
       ]
     },

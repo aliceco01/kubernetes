@@ -47,6 +47,8 @@ spec:
   schedulingConstraints:
     topology:
     - key: keyValue
+      maxGroupsPerDomain: 3
+      scope: scopeValue
   schedulingPolicy:
     basic: {}
     gang:

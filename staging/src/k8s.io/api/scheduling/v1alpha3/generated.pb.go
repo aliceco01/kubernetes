@@ -1334,6 +1334,18 @@ func (m *TopologyConstraint) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if m.MaxGroupsPerDomain != nil {
+		i = encodeVarintGenerated(dAtA, i, uint64(*m.MaxGroupsPerDomain))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Scope != nil {
+		i -= len(*m.Scope)
+		copy(dAtA[i:], *m.Scope)
+		i = encodeVarintGenerated(dAtA, i, uint64(len(*m.Scope)))
+		i--
+		dAtA[i] = 0x12
+	}
 	i -= len(m.Key)
 	copy(dAtA[i:], m.Key)
 	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Key)))
@@ -2047,6 +2059,13 @@ func (m *TopologyConstraint) Size() (n int) {
 	_ = l
 	l = len(m.Key)
 	n += 1 + l + sovGenerated(uint64(l))
+	if m.Scope != nil {
+		l = len(*m.Scope)
+		n += 1 + l + sovGenerated(uint64(l))
+	}
+	if m.MaxGroupsPerDomain != nil {
+		n += 1 + sovGenerated(uint64(*m.MaxGroupsPerDomain))
+	}
 	return n
 }
 
@@ -2498,6 +2517,8 @@ func (this *TopologyConstraint) String() string {
 	}
 	s := strings.Join([]string{`&TopologyConstraint{`,
 		`Key:` + fmt.Sprintf("%v", this.Key) + `,`,
+		`Scope:` + valueToStringGenerated(this.Scope) + `,`,
+		`MaxGroupsPerDomain:` + valueToStringGenerated(this.MaxGroupsPerDomain) + `,`,
 		`}`,
 	}, "")
 	return s
@@ -6032,6 +6053,59 @@ func (m *TopologyConstraint) Unmarshal(dAtA []byte) error {
 			}
 			m.Key = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Scope", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			s := TopologyConstraintScope(dAtA[iNdEx:postIndex])
+			m.Scope = &s
+			iNdEx = postIndex
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxGroupsPerDomain", wireType)
+			}
+			var v int32
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.MaxGroupsPerDomain = &v
 		default:
 			iNdEx = preIndex
 			skippy, err := skipGenerated(dAtA[iNdEx:])

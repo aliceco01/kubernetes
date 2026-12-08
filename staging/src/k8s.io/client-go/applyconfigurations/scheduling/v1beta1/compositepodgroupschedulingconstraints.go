@@ -24,7 +24,7 @@ package v1beta1
 // CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.
 type CompositePodGroupSchedulingConstraintsApplyConfiguration struct {
 	// topology defines the topology constraints for the composite pod group.
-	// Currently only a single topology constraint can be specified. This may change in the future.
+	// At most two constraints can be specified: one with scope Self and one with scope Children.
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
 }
 

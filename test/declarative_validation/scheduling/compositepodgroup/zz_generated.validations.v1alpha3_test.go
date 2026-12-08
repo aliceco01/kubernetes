@@ -96,6 +96,12 @@ func init() {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
+			"spec.schedulingConstraints.topology[*].maxGroupsPerDomain": {
+				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.schedulingConstraints.topology[*].scope": {
+				{ErrorType: "FieldValueNotSupported"},
+			},
 			"spec.schedulingPolicy": {
 				{ErrorType: "FieldValueInvalid", Origin: "union"},
 			},

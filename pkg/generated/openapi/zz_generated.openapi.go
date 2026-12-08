@@ -58066,7 +58066,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+							Description: "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58919,6 +58919,21 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.Referenc
 							Format:      "",
 						},
 					},
+					"scope": {
+						SchemaProps: spec.SchemaProps{
+							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Type:        []string{"string"},
+							Format:      "",
+							Enum:        []interface{}{"Children", "Self"},
+						},
+					},
+					"maxGroupsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"integer"},
+							Format:      "int32",
+						},
+					},
 				},
 				Required: []string{"key"},
 			},
@@ -59370,7 +59385,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+							Description: "topology defines the topology constraints for the composite pod group. At most two constraints can be specified: one with scope Self and one with scope Children.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -60337,6 +60352,21 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref common.Reference
 							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
+						},
+					},
+					"scope": {
+						SchemaProps: spec.SchemaProps{
+							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Type:        []string{"string"},
+							Format:      "",
+							Enum:        []interface{}{"Children", "Self"},
+						},
+					},
+					"maxGroupsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. Required when scope is Children, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"integer"},
+							Format:      "int32",
 						},
 					},
 				},
