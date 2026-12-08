@@ -118,11 +118,21 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input: mkValidCompositePodGroup(addTopologyConstraint("foo")),
 		},
 		"schedulingConstraints with multiple topology constraints": {
-			input: mkValidCompositePodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar"), addTopologyConstraint("baz")),
+			input: mkValidCompositePodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar"), addTopologyConstraint("baz"), addTopologyConstraint("qux")),
 			expectedErrs: field.ErrorList{
-				field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 3, 2).WithOrigin("maxItems"),
+				field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
 				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
 				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
+			},
+		},
+		"topology constraint with maxPodsPerDomain below minimum": {
+			input: mkValidCompositePodGroup(func(obj *scheduling.CompositePodGroup) {
+				obj.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: []scheduling.TopologyConstraint{{Key: "rack", MaxPodsPerDomain: ptr.To[int32](0)}}}
+			}),
+			expectedErrs: field.ErrorList{
+				field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
 			},
 		},
 		"two Self topology constraints": {

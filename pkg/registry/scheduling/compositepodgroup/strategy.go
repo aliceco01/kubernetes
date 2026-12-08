@@ -87,16 +87,38 @@ func (*compositePodGroupStrategy) WarningsOnCreate(ctx context.Context, obj runt
 	return childPlacementWarnings(cpg.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints"))
 }
 
-// childPlacementWarnings warns about Children constraints, which a kube-scheduler that
-// does not know the scope field reads as constraints on the group itself.
+// childPlacementWarnings warns about constraints with a scope other than Self, which a
+// kube-scheduler that does not know the scope field reads as constraints on the group itself.
 func childPlacementWarnings(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) []string {
 	if constraints == nil {
 		return nil
 	}
+	return topologyScopeWarnings(constraints.Topology, fldPath.Child("topology"))
+}
+
+// olderSchedulerScopeWarning returns how a kube-scheduler that does not know the scope
+// field reads a constraint with the given scope, or "" when it reads it the same way.
+func olderSchedulerScopeWarning(scope *scheduling.TopologyConstraintScope) string {
+	if scope == nil {
+		return ""
+	}
+	switch *scope {
+	case scheduling.TopologyConstraintScopeChildren:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`
+	case scheduling.TopologyConstraintScopePods:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Pods" as co-location of all pods of the group in one domain`
+	case scheduling.TopologyConstraintScopePeers:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Peers" as co-location only and do not limit the groups in the domain`
+	}
+	return ""
+}
+
+// topologyScopeWarnings returns the warnings for the constraints under fldPath.
+func topologyScopeWarnings(constraints []scheduling.TopologyConstraint, fldPath *field.Path) []string {
 	var warnings []string
-	for i, c := range constraints.Topology {
-		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
-			warnings = append(warnings, fmt.Sprintf("%s: kube-scheduler versions older than v1.39 read a constraint with scope \"Children\" as co-location of all children in one domain", fldPath.Child("topology").Index(i).Child("scope")))
+	for i, c := range constraints {
+		if w := olderSchedulerScopeWarning(c.Scope); w != "" {
+			warnings = append(warnings, fmt.Sprintf("%s: %s", fldPath.Index(i).Child("scope"), w))
 		}
 	}
 	return warnings
@@ -128,11 +150,13 @@ func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.Composit
 	}
 	kept := spec.SchedulingConstraints.Topology[:0]
 	for _, c := range spec.SchedulingConstraints.Topology {
-		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+		if c.Scope != nil && *c.Scope != scheduling.TopologyConstraintScopeSelf {
 			continue
 		}
 		c.Scope = nil
 		c.MaxGroupsPerDomain = nil
+		c.MaxPodsPerDomain = nil
+		c.GroupSelector = nil
 		kept = append(kept, c)
 	}
 	spec.SchedulingConstraints.Topology = kept
@@ -143,7 +167,7 @@ func topologyChildPlacementInUse(spec *scheduling.CompositePodGroupSpec) bool {
 		return false
 	}
 	for _, c := range spec.SchedulingConstraints.Topology {
-		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil || c.MaxPodsPerDomain != nil || c.GroupSelector != nil {
 			return true
 		}
 	}

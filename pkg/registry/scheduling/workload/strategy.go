@@ -66,15 +66,49 @@ func (workloadStrategy) DeclarativeValidationConfig(ctx context.Context, obj, ol
 func (workloadStrategy) WarningsOnCreate(ctx context.Context, obj runtime.Object) []string {
 	workload := obj.(*scheduling.Workload)
 	var warnings []string
-	fldPath := field.NewPath("spec", "compositePodGroupTemplates")
-	for i, template := range workload.Spec.CompositePodGroupTemplates {
-		if template.SchedulingConstraints == nil {
-			continue
+	fldPath := field.NewPath("spec", "podGroupTemplates")
+	for i, template := range workload.Spec.PodGroupTemplates {
+		if template.SchedulingConstraints != nil {
+			warnings = append(warnings, topologyScopeWarnings(template.SchedulingConstraints.Topology, fldPath.Index(i).Child("schedulingConstraints", "topology"))...)
 		}
-		for j, c := range template.SchedulingConstraints.Topology {
-			if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
-				warnings = append(warnings, fmt.Sprintf("%s: kube-scheduler versions older than v1.39 read a constraint with scope \"Children\" as co-location of all children in one domain", fldPath.Index(i).Child("schedulingConstraints", "topology").Index(j).Child("scope")))
+	}
+	fldPath = field.NewPath("spec", "compositePodGroupTemplates")
+	for i, template := range workload.Spec.CompositePodGroupTemplates {
+		if template.SchedulingConstraints != nil {
+			warnings = append(warnings, topologyScopeWarnings(template.SchedulingConstraints.Topology, fldPath.Index(i).Child("schedulingConstraints", "topology"))...)
+		}
+		for j, nested := range template.PodGroupTemplates {
+			if nested.SchedulingConstraints != nil {
+				warnings = append(warnings, topologyScopeWarnings(nested.SchedulingConstraints.Topology, fldPath.Index(i).Child("podGroupTemplates").Index(j).Child("schedulingConstraints", "topology"))...)
 			}
+		}
+	}
+	return warnings
+}
+
+// olderSchedulerScopeWarning returns how a kube-scheduler that does not know the scope
+// field reads a constraint with the given scope, or "" when it reads it the same way.
+func olderSchedulerScopeWarning(scope *scheduling.TopologyConstraintScope) string {
+	if scope == nil {
+		return ""
+	}
+	switch *scope {
+	case scheduling.TopologyConstraintScopeChildren:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`
+	case scheduling.TopologyConstraintScopePods:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Pods" as co-location of all pods of the group in one domain`
+	case scheduling.TopologyConstraintScopePeers:
+		return `kube-scheduler versions older than v1.39 read a constraint with scope "Peers" as co-location only and do not limit the groups in the domain`
+	}
+	return ""
+}
+
+// topologyScopeWarnings returns the warnings for the constraints under fldPath.
+func topologyScopeWarnings(constraints []scheduling.TopologyConstraint, fldPath *field.Path) []string {
+	var warnings []string
+	for i, c := range constraints {
+		if w := olderSchedulerScopeWarning(c.Scope); w != "" {
+			warnings = append(warnings, fmt.Sprintf("%s: %s", fldPath.Index(i).Child("scope"), w))
 		}
 	}
 	return warnings
@@ -168,11 +202,13 @@ func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTempl
 	}
 	kept := template.SchedulingConstraints.Topology[:0]
 	for _, c := range template.SchedulingConstraints.Topology {
-		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+		if c.Scope != nil && *c.Scope != scheduling.TopologyConstraintScopeSelf {
 			continue
 		}
 		c.Scope = nil
 		c.MaxGroupsPerDomain = nil
+		c.MaxPodsPerDomain = nil
+		c.GroupSelector = nil
 		kept = append(kept, c)
 	}
 	template.SchedulingConstraints.Topology = kept
@@ -183,7 +219,7 @@ func podGroupTemplateTopologyChildPlacementInUse(template *scheduling.PodGroupTe
 		return false
 	}
 	for _, c := range template.SchedulingConstraints.Topology {
-		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil || c.MaxPodsPerDomain != nil || c.GroupSelector != nil {
 			return true
 		}
 	}
@@ -252,11 +288,13 @@ func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.
 	}
 	kept := template.SchedulingConstraints.Topology[:0]
 	for _, c := range template.SchedulingConstraints.Topology {
-		if c.Scope != nil && *c.Scope == scheduling.TopologyConstraintScopeChildren {
+		if c.Scope != nil && *c.Scope != scheduling.TopologyConstraintScopeSelf {
 			continue
 		}
 		c.Scope = nil
 		c.MaxGroupsPerDomain = nil
+		c.MaxPodsPerDomain = nil
+		c.GroupSelector = nil
 		kept = append(kept, c)
 	}
 	template.SchedulingConstraints.Topology = kept
@@ -267,7 +305,7 @@ func topologyChildPlacementInUse(template *scheduling.CompositePodGroupTemplate)
 		return false
 	}
 	for _, c := range template.SchedulingConstraints.Topology {
-		if c.Scope != nil || c.MaxGroupsPerDomain != nil {
+		if c.Scope != nil || c.MaxGroupsPerDomain != nil || c.MaxPodsPerDomain != nil || c.GroupSelector != nil {
 			return true
 		}
 	}

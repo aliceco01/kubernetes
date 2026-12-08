@@ -144,9 +144,19 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			},
 		},
 		"schedulingConstraints with multiple topology constraints": {
-			input:                         mkValidPodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar")),
+			input:                         mkValidPodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar"), addTopologyConstraint("baz"), addTopologyConstraint("qux")),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 2, 1).WithOrigin("maxItems")},
+			expectedErrs: field.ErrorList{
+				field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
+				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
+			},
+		},
+		"Pods topology constraint with maxPodsPerDomain below minimum": {
+			input:                         mkValidPodGroup(addPodGroupTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopePods), MaxPodsPerDomain: ptr.To[int32](0)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum")},
 		},
 		"valid with empty schedulingConstraints": {
 			input:                         mkValidPodGroup(setSchedulingConstraints()),

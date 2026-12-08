@@ -158,9 +158,34 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableTopologyAwareScheduling: true,
 		},
 		"with multiple topology constraints": {
-			input:                         mkValidWorkload(addTopologyConstraint(0, "foo"), addTopologyConstraint(0, "bar")),
+			input:                         mkValidWorkload(addTopologyConstraint(0, "foo"), addTopologyConstraint(0, "bar"), addTopologyConstraint(0, "baz"), addTopologyConstraint(0, "qux")),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.TooMany(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 2, 1).WithOrigin("maxItems")},
+			expectedErrs: field.ErrorList{
+				field.TooMany(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
+				field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
+			},
+		},
+		"pgt Pods topology constraint with maxPodsPerDomain below minimum": {
+			input:                         mkValidWorkload(setPGTTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopePods), MaxPodsPerDomain: ptr.To[int32](0)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum")},
+		},
+		"cpg topology constraint with maxPodsPerDomain below minimum": {
+			input:                         mkValidWorkload(setCPGTTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](0)})),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs: field.ErrorList{
+				field.Invalid(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
+				field.Forbidden(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
+			},
+		},
+		"nested pgt Pods topology constraint with maxPodsPerDomain below minimum": {
+			input:                         mkValidWorkload(setNestedPGTTopologyConstraint(scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopePods), MaxPodsPerDomain: ptr.To[int32](0)})),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum")},
 		},
 		"with empty topology key": {
 			input:                         mkValidWorkload(addTopologyConstraint(0, "")),
@@ -718,10 +743,15 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			expectedErrs: field.ErrorList{field.Forbidden(field.NewPath("spec", "compositePodGroupTemplates"), "")},
 		},
 		"nested pg schedulingConstraints too many topology": {
-			input:                         mkValidWorkload(setNestedPGSchedulingConstraintsMany(0, 0, 2)),
+			input:                         mkValidWorkload(setNestedPGSchedulingConstraintsMany(0, 0, 4)),
 			enableTopologyAwareScheduling: true,
 			enableCompositePodGroup:       true,
-			expectedErrs:                  field.ErrorList{field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 2, 1).WithOrigin("maxItems")},
+			expectedErrs: field.ErrorList{
+				field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
+				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
+			},
 		},
 		"nested pg schedulingConstraints topology missing key": {
 			input:                         mkValidWorkload(setNestedPGSchedulingConstraintsEmptyKey(0, 0)),
@@ -863,13 +893,14 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableCompositePodGroup:       true,
 		},
 		"cpg with multiple topology constraints": {
-			input:                         mkValidWorkload(addCPGTopologyConstraint(0, "foo"), addCPGTopologyConstraint(0, "bar"), addCPGTopologyConstraint(0, "baz")),
+			input:                         mkValidWorkload(addCPGTopologyConstraint(0, "foo"), addCPGTopologyConstraint(0, "bar"), addCPGTopologyConstraint(0, "baz"), addCPGTopologyConstraint(0, "qux")),
 			enableTopologyAwareScheduling: true,
 			enableCompositePodGroup:       true,
 			expectedErrs: field.ErrorList{
-				field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 3, 2).WithOrigin("maxItems"),
+				field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
 				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
 				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
+				field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
 			},
 		},
 		"pgt topology constraint with unsupported scope": {
@@ -1188,6 +1219,7 @@ func testDeclarativeValidateUpdate(t *testing.T, apiVersion string) {
 			updateObj:                     mkValidWorkload(setResourceVersion("1"), addTopologyConstraint(0, "foo"), addTopologyConstraint(0, "bar")),
 			enableTopologyAwareScheduling: true,
 			expectedErrs: field.ErrorList{
+				field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
 				field.Invalid(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints"), nil, "field is immutable").WithOrigin("immutable"),
 			},
 		},
@@ -1215,6 +1247,7 @@ func testDeclarativeValidateUpdate(t *testing.T, apiVersion string) {
 			oldObj:    mkValidWorkload(setResourceVersion("1"), addTopologyConstraint(0, "foo")),
 			updateObj: mkValidWorkload(setResourceVersion("1"), addTopologyConstraint(0, "foo"), addTopologyConstraint(0, "bar")),
 			expectedErrs: field.ErrorList{
+				field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
 				field.Forbidden(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints"), ""),
 				field.Invalid(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints"), nil, "field is immutable").WithOrigin("immutable"),
 			},

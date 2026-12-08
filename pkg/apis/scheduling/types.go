@@ -729,6 +729,11 @@ type TopologyConstraint struct {
 	// Self: all pods of this group are placed in a single domain of Key.
 	// Children: limits how many direct children of this CompositePodGroup
 	// may have pods in the same domain of Key. Only valid on a CompositePodGroup.
+	// Pods: limits how many pods of this PodGroup may be placed in the same
+	// domain of Key. Only valid on a PodGroup.
+	// Peers: this group is placed in a single domain of Key, and the number of
+	// groups in that domain, counting this group and the groups selected by
+	// GroupSelector, is limited.
 	// Defaults to Self when unset.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
@@ -739,12 +744,36 @@ type TopologyConstraint struct {
 	// MaxGroupsPerDomain is the maximum number of direct children of this
 	// CompositePodGroup that may have pods in the same domain of Key.
 	// 1 places each child in a domain of its own.
-	// Required when Scope is Children, forbidden otherwise.
+	// With Scope Peers it is the maximum number of groups, counting this group
+	// and the groups selected by GroupSelector, that may have pods in the same
+	// domain of Key.
+	// Required when Scope is Children or Peers, forbidden otherwise.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
 	// +featureGate=TopologyChildPlacement
 	// +optional
 	MaxGroupsPerDomain *int32
+
+	// MaxPodsPerDomain is the maximum number of pods of this PodGroup that may
+	// be placed in the same domain of Key.
+	// 1 places each pod in a domain of its own.
+	// Required when Scope is Pods, forbidden otherwise.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	MaxPodsPerDomain *int32
+
+	// GroupSelector selects the PodGroups and CompositePodGroups in the
+	// namespace of this group that count against MaxGroupsPerDomain, by their
+	// labels. Groups do not need a common parent. The limit also applies to a
+	// selected group that is scheduled after this one.
+	// Required when Scope is Peers, forbidden otherwise.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	GroupSelector *metav1.LabelSelector
 }
 
 // TopologyConstraintScope selects what a TopologyConstraint applies to.
@@ -756,6 +785,11 @@ const (
 	// TopologyConstraintScopeChildren limits how many children of a
 	// CompositePodGroup share a domain.
 	TopologyConstraintScopeChildren TopologyConstraintScope = "Children"
+	// TopologyConstraintScopePods limits how many pods of a PodGroup share a domain.
+	TopologyConstraintScopePods TopologyConstraintScope = "Pods"
+	// TopologyConstraintScopePeers limits how many groups, selected by labels,
+	// share a domain with this group.
+	TopologyConstraintScopePeers TopologyConstraintScope = "Peers"
 )
 
 // +genclient

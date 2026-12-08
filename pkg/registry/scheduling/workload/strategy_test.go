@@ -148,7 +148,7 @@ func TestStrategyCreate(t *testing.T) {
 				return workload
 			}(),
 			enableTopologyAwareScheduling: true,
-			expectValidationErrors:        []string{tooManyItemsError},
+			expectValidationErrors:        []string{"Duplicate value"},
 		},
 		"invalid with invalid topology key": {
 			obj: func() *scheduling.Workload {

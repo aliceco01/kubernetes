@@ -184,7 +184,7 @@ func TestStrategyCreate(t *testing.T) {
 		"multiple topology constraints, topology aware scheduling enabled": {
 			obj:                           podGroupWithSchedulingConstraints("foo", "bar"),
 			enableTopologyAwareScheduling: true,
-			expectValidationError:         tooManyItemsError,
+			expectValidationError:         "Duplicate value",
 		},
 		"multiple topology constraints, topology aware scheduling disabled": {
 			obj:       podGroupWithSchedulingConstraints("foo", "bar"),

@@ -2901,7 +2901,8 @@ var defaultKubernetesFeatureGateDependencies = map[featuregate.Feature][]feature
 
 	TopologyAwareWorkloadScheduling: {GenericWorkload},
 
-	TopologyChildPlacement: {CompositePodGroup, TopologyAwareWorkloadScheduling},
+	// Constraints on a PodGroup work without CompositePodGroup.
+	TopologyChildPlacement: {TopologyAwareWorkloadScheduling},
 
 	TopologyManagerPolicyAlphaOptions: {},
 
