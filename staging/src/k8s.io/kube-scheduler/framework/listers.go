@@ -69,6 +69,8 @@ type SharedLister interface {
 type PodGroupLister interface {
 	// Get returns the PodGroup with the given namespace and name.
 	Get(namespace, name string) (*schedulingv1beta1.PodGroup, error)
+	// List returns the cached pod group objects of the namespace.
+	List(namespace string) []*schedulingv1beta1.PodGroup
 }
 
 // MutableSnapshotSharedLister interface represents a lister that allows mutating snapshot and restoring it afterwards.
@@ -108,6 +110,8 @@ type PodGroupStateLister interface {
 type CompositePodGroupLister interface {
 	// Get returns the CompositePodGroup with the given namespace and name.
 	Get(namespace, name string) (*schedulingv1beta1.CompositePodGroup, error)
+	// List returns the cached composite pod group objects of the namespace.
+	List(namespace string) []*schedulingv1beta1.CompositePodGroup
 }
 
 // CompositePodGroupStateLister provides read access to composite pod group states.

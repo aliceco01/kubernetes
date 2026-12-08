@@ -19,6 +19,7 @@ package topologyaware
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	v1 "k8s.io/api/core/v1"
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
@@ -111,18 +112,45 @@ func (c *childPlacementConstraint) full(domain string) bool {
 func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.PodGroupCycleState, podGroup fwk.PodGroupInfo, parentPlacement *fwk.Placement) (*fwk.GeneratePlacementsResult, *fwk.Status) {
 	selfKey, hasSelf := pl.getTopologyKey(podGroup)
 
-	var childConstraint *childPlacementConstraint
+	var childConstraint, peerConstraint *childPlacementConstraint
+	var blockedDomains map[string]sets.Set[string]
 	if pl.enableTopologyChildPlacement {
 		var err error
 		childConstraint, err = pl.getChildPlacementConstraint(podGroup)
 		if err != nil {
 			return nil, fwk.AsStatus(fmt.Errorf("cannot evaluate parent topology constraint: %w", err))
 		}
+		peerConstraint, blockedDomains, err = pl.getPeerConstraints(podGroup)
+		if err != nil {
+			return nil, fwk.AsStatus(fmt.Errorf("cannot evaluate peer topology constraints: %w", err))
+		}
+	}
+	blocked := func(node fwk.NodeInfo) bool {
+		for key, domains := range blockedDomains {
+			if domains.Has(node.Node().Labels[key]) {
+				return true
+			}
+		}
+		return false
 	}
 
-	if !hasSelf && childConstraint == nil {
-		// No topology constraints, return a single placement with no constraints.
-		return &fwk.GeneratePlacementsResult{Placements: []*fwk.Placement{parentPlacement}}, nil
+	if !hasSelf && childConstraint == nil && peerConstraint == nil {
+		if len(blockedDomains) == 0 {
+			// No topology constraints, return a single placement with no constraints.
+			return &fwk.GeneratePlacementsResult{Placements: []*fwk.Placement{parentPlacement}}, nil
+		}
+		// The group has no constraint of its own. It only stays out of the domains
+		// that groups selecting it have filled.
+		nodes := make([]fwk.NodeInfo, 0, len(parentPlacement.Nodes))
+		for _, node := range parentPlacement.Nodes {
+			if !blocked(node) {
+				nodes = append(nodes, node)
+			}
+		}
+		if len(nodes) == 0 {
+			return &fwk.GeneratePlacementsResult{}, nil
+		}
+		return &fwk.GeneratePlacementsResult{Placements: []*fwk.Placement{{Name: parentPlacement.Name, Nodes: nodes}}}, nil
 	}
 
 	scheduledPods, err := pl.getScheduledPods(podGroup)
@@ -130,7 +158,7 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 		return nil, fwk.AsStatus(err)
 	}
 
-	var requiredSelfDomain, requiredChildDomain *string
+	var requiredSelfDomain, requiredChildDomain, requiredPeerDomain *string
 	if len(scheduledPods) > 0 {
 		if hasSelf {
 			domain, err := pl.getScheduledPodsTopologyDomain(selfKey, scheduledPods)
@@ -140,30 +168,52 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 			requiredSelfDomain = &domain
 		}
 	}
-	if childConstraint != nil {
-		// A child counts once, in one domain of the parent's key, so it stays where its pods already are.
+	if childConstraint != nil || peerConstraint != nil {
+		// A group counts once, in one domain of the constraint's key, so it stays where its pods already are.
 		// That includes pods of its deleted descendants, which siblings count against it as well.
 		occupyingPods, err := pl.getOccupyingPods(podGroup)
 		if err != nil {
 			return nil, fwk.AsStatus(err)
 		}
-		if len(occupyingPods) > 0 {
+		if len(occupyingPods) > 0 && childConstraint != nil {
 			domain, err := pl.getScheduledPodsTopologyDomain(childConstraint.key, occupyingPods)
 			if err != nil {
 				return nil, fwk.AsStatus(fmt.Errorf("cannot determine parent constraint domain for already scheduled pods: %w", err))
 			}
 			requiredChildDomain = &domain
 		}
+		if len(occupyingPods) > 0 && peerConstraint != nil {
+			domain, err := pl.getScheduledPodsTopologyDomain(peerConstraint.key, occupyingPods)
+			if err != nil {
+				return nil, fwk.AsStatus(fmt.Errorf("cannot determine peer constraint domain for already scheduled pods: %w", err))
+			}
+			requiredPeerDomain = &domain
+		}
 	}
 
 	type domainKey struct {
 		self  string
 		child string
+		peer  string
 	}
 	nodesPerDomain := make(map[domainKey][]fwk.NodeInfo)
 	for _, node := range parentPlacement.Nodes {
+		if blocked(node) {
+			continue
+		}
 		labels := node.Node().Labels
 		var key domainKey
+		if peerConstraint != nil {
+			domain := labels[peerConstraint.key]
+			if domain == "" || (requiredPeerDomain != nil && *requiredPeerDomain != domain) {
+				continue
+			}
+			// As for a child below, a group that already has pods in the domain is counted there.
+			if requiredPeerDomain == nil && peerConstraint.full(domain) {
+				continue
+			}
+			key.peer = domain
+		}
 		if hasSelf {
 			domain := labels[selfKey]
 			if domain == "" || (requiredSelfDomain != nil && *requiredSelfDomain != domain) {
@@ -187,28 +237,39 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 		nodesPerDomain[key] = append(nodesPerDomain[key], node)
 	}
 
+	// Constraints on the same key give the same domain, which is named once.
+	named := sets.New[string]()
+	nameChild := childConstraint != nil && !named.Has(childConstraint.key)
+	if nameChild {
+		named.Insert(childConstraint.key)
+	}
+	namePeer := peerConstraint != nil && !named.Has(peerConstraint.key)
+	if namePeer {
+		named.Insert(peerConstraint.key)
+	}
+	nameSelf := hasSelf && !named.Has(selfKey)
+
 	placements := make([]*fwk.Placement, 0, len(nodesPerDomain))
 	for key, nodes := range nodesPerDomain {
+		var parts []string
+		if nameChild {
+			parts = append(parts, key.child)
+		}
+		if namePeer {
+			parts = append(parts, key.peer)
+		}
+		if nameSelf {
+			parts = append(parts, key.self)
+		}
 		placements = append(placements, &fwk.Placement{
-			Name:  placementName(key.self, key.child, hasSelf, childConstraint != nil && (!hasSelf || childConstraint.key != selfKey)),
+			// Label values can't contain ":", so the joined name is unambiguous.
+			// "/" is reserved for merging placements across plugins.
+			Name:  strings.Join(parts, ":"),
 			Nodes: nodes,
 		})
 	}
 
 	return &fwk.GeneratePlacementsResult{Placements: placements}, nil
-}
-
-// placementName names a placement after its domains. Label values can't contain ":",
-// so the joined name is unambiguous. "/" is reserved for merging placements across plugins.
-func placementName(selfDomain, childDomain string, hasSelf, hasDistinctChild bool) string {
-	switch {
-	case hasSelf && hasDistinctChild:
-		return childDomain + ":" + selfDomain
-	case hasSelf:
-		return selfDomain
-	default:
-		return childDomain
-	}
 }
 
 func (pl *TopologyPlacement) getScheduledPodsTopologyDomain(topologyKey string, scheduledPods []*v1.Pod) (string, error) {
@@ -247,9 +308,9 @@ func (pl *TopologyPlacement) getTopologyKey(pgi fwk.PodGroupInfo) (string, bool)
 		}
 	}
 	for _, c := range constraints {
-		// A Children constraint is enforced on the children, never on the group itself,
-		// including when the feature gate is off and the field was stored earlier.
-		if isChildrenScope(c) {
+		// Only a Self constraint places the group itself in one domain of its key.
+		// That holds when the feature gate is off and another scope was stored earlier too.
+		if c.Scope != nil && *c.Scope != schedulingv1beta1.TopologyConstraintScopeSelf {
 			continue
 		}
 		return c.Key, true

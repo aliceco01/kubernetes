@@ -1115,6 +1115,40 @@ func (l *podGroupListerImpl) Get(namespace, name string) (*schedulingv1beta1.Pod
 	return pg, nil
 }
 
+// List returns the cached pod group objects of the namespace.
+func (l *podGroupListerImpl) List(namespace string) []*schedulingv1beta1.PodGroup {
+	if !l.cache.genericWorkloadEnabled {
+		return nil
+	}
+	l.cache.mu.RLock()
+	defer l.cache.mu.RUnlock()
+
+	var result []*schedulingv1beta1.PodGroup
+	for key, pgs := range l.cache.podGroupStates {
+		if key.GetNamespace() == namespace && pgs.podGroup != nil {
+			result = append(result, pgs.podGroup)
+		}
+	}
+	return result
+}
+
+// List returns the cached composite pod group objects of the namespace.
+func (l *compositePodGroupListerImpl) List(namespace string) []*schedulingv1beta1.CompositePodGroup {
+	if !l.cache.compositePodGroupEnabled {
+		return nil
+	}
+	l.cache.mu.RLock()
+	defer l.cache.mu.RUnlock()
+
+	var result []*schedulingv1beta1.CompositePodGroup
+	for key, cpgs := range l.cache.compositePodGroupStates {
+		if key.GetNamespace() == namespace && cpgs.compositePodGroup != nil {
+			result = append(result, cpgs.compositePodGroup)
+		}
+	}
+	return result
+}
+
 // CompositePodGroupStates returns the CompositePodGroupStateLister for this cache.
 func (cache *cacheImpl) CompositePodGroupStates() fwk.CompositePodGroupStateLister {
 	return &compositePodGroupStateListerImpl{cache: cache}

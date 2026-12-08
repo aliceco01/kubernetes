@@ -431,6 +431,20 @@ func (l *podGroupSnapshotListerImpl) Get(namespace, name string) (*schedulingv1b
 	return pg, nil
 }
 
+// List returns the pod group objects of the namespace.
+func (l *podGroupSnapshotListerImpl) List(namespace string) []*schedulingv1beta1.PodGroup {
+	if !l.snapshot.genericWorkloadEnabled {
+		return nil
+	}
+	var result []*schedulingv1beta1.PodGroup
+	for key, pgs := range l.snapshot.podGroupStates {
+		if key.GetNamespace() == namespace && pgs.podGroup != nil {
+			result = append(result, pgs.podGroup)
+		}
+	}
+	return result
+}
+
 // CompositePodGroupStates returns a CompositePodGroupStateLister.
 func (s *Snapshot) CompositePodGroupStates() fwk.CompositePodGroupStateLister {
 	return &compositePodGroupStateSnapshotLister{compositePodGroupStates: s.compositePodGroupStates}
@@ -461,6 +475,20 @@ func (l *compositePodGroupSnapshotListerImpl) Get(namespace string, name string)
 		return nil, fmt.Errorf("composite pod group object not found for pod group %q", key)
 	}
 	return cpg, nil
+}
+
+// List returns the composite pod group objects of the namespace.
+func (l *compositePodGroupSnapshotListerImpl) List(namespace string) []*schedulingv1beta1.CompositePodGroup {
+	if !l.snapshot.compositePodGroupEnabled {
+		return nil
+	}
+	var result []*schedulingv1beta1.CompositePodGroup
+	for key, cpgs := range l.snapshot.compositePodGroupStates {
+		if key.GetNamespace() == namespace && cpgs.compositePodGroup != nil {
+			result = append(result, cpgs.compositePodGroup)
+		}
+	}
+	return result
 }
 
 var _ fwk.CompositePodGroupStateLister = &compositePodGroupStateSnapshotLister{}

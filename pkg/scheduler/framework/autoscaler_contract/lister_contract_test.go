@@ -106,6 +106,10 @@ func (c *podGroupListerContract) Get(_ string, _ string) (*schedulingv1beta1.Pod
 	return nil, nil
 }
 
+func (c *podGroupListerContract) List(_ string) []*schedulingv1beta1.PodGroup {
+	return nil
+}
+
 type podGroupStateListerContract struct{}
 
 func (c *podGroupStateListerContract) ListUnobserved(_ string) []fwk.PodGroupState {
@@ -150,6 +154,10 @@ type compositePodGroupListerContract struct{}
 
 func (c *compositePodGroupListerContract) Get(_ string, _ string) (*schedulingv1beta1.CompositePodGroup, error) {
 	return nil, nil
+}
+
+func (c *compositePodGroupListerContract) List(_ string) []*schedulingv1beta1.CompositePodGroup {
+	return nil
 }
 
 type compositePodGroupStateListerContract struct{}
