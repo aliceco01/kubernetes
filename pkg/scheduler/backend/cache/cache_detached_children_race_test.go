@@ -78,3 +78,50 @@ func TestCache_DetachedChildrenConcurrentRead(t *testing.T) {
 	close(stop)
 	wg.Wait()
 }
+
+// The live lister reads the unobserved pod groups while pod and pod group events change them.
+// Run with -race.
+func TestCache_UnobservedPodGroupsConcurrentRead(t *testing.T) {
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.CompositePodGroup:               true,
+		features.TopologyChildPlacement:          true,
+	})
+	const ns = "ns1"
+	logger, ctx := ktesting.NewTestContext(t)
+	cache := newCache(ctx, time.Second, nil, true, true)
+	cache.AddNode(logger, st.MakeNode().Name("n1").Obj())
+
+	group := st.MakePodGroup().Name("group").Namespace(ns).UID("group").Obj()
+	pod := st.MakePod().Name("group-0").UID("group-0").Namespace(ns).Node("n1").PodGroupName("group").Obj()
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				for _, state := range cache.PodGroupStates().ListUnobserved(ns) {
+					_ = state.ScheduledPods()
+				}
+			}
+		}
+	}()
+	for i := 0; i < 500; i++ {
+		if err := cache.AddPod(logger, pod); err != nil {
+			t.Fatal(err)
+		}
+		cache.AddGenericPodGroup(fwk.NewGenericPodGroup(group))
+		cache.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(group))
+		if err := cache.RemovePod(logger, pod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(stop)
+	wg.Wait()
+}
