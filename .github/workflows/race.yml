@@ -1,0 +1,30 @@
+name: race
+on:
+  push:
+    branches: [scratch-race-6545-ext]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .go-version
+      - name: cache and topology plugin, repeated
+        run: go test -race -count=20 ./pkg/scheduler/backend/cache/ ./pkg/scheduler/framework/plugins/topologyaware/ -run "Detached|Unobserved|ConcurrentRead|ChildPlacement|Replacement|PodGroup|SignPod|Peer|Pods|DomainLimit"
+      - name: scheduler packages
+        run: go test -race -count=1 -timeout=120m ./pkg/scheduler/...
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .go-version
+      - run: ./hack/install-etcd.sh
+      - name: podgroup and batch integration
+        run: |
+          export PATH="$PWD/third_party/etcd:$PATH"
+          go test -race -count=1 -timeout=120m ./test/integration/scheduler/podgroup/... ./test/integration/scheduler/batch/...
