@@ -77,22 +77,41 @@ func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyC
 	return nil
 }
 
-// SignPod refuses to sign pods of a group with a scope: Pods constraint. Whether such a pod
-// fits a node depends on where the other pods of its group are, so a result computed for
-// one pod can't be reused for the next.
+// podsConstraintSignature is the part of a pod signature that a scope: Pods constraint adds.
+type podsConstraintSignature struct {
+	Namespace        string
+	PodGroup         string
+	Key              string
+	MaxPodsPerDomain int32
+}
+
+// SignPod adds the scope: Pods constraint of the pod's group to the signature, so that only
+// pods of the same group share a batch. Within a batch the pods of the group that are placed
+// can only fill domains, so the cached nodes include every feasible one, and Filter runs on
+// the hinted node with the current counts before the hint is used.
 func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
 	if !pl.enableTopologyChildPlacement || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, nil
 	}
-	pg, err := pl.handle.PodGroupManager().PodGroups().Get(pod.Namespace, *pod.Spec.SchedulingGroup.PodGroupName)
+	name := *pod.Spec.SchedulingGroup.PodGroupName
+	pg, err := pl.handle.PodGroupManager().PodGroups().Get(pod.Namespace, name)
 	if err != nil {
 		// The constraints of the group are not known yet.
 		return nil, fwk.NewStatus(fwk.Unschedulable, "pods of a pod group that is not in the cache are not signable")
 	}
-	if podsConstraint(pg) != nil {
-		return nil, fwk.NewStatus(fwk.Unschedulable, "pods of a pod group with a Pods topology constraint are not signable")
+	constraint := podsConstraint(pg)
+	if constraint == nil {
+		return nil, nil
 	}
-	return nil, nil
+	return []fwk.SignFragment{{
+		Key: fwk.PodsConstraintSignerName,
+		Value: podsConstraintSignature{
+			Namespace:        pod.Namespace,
+			PodGroup:         name,
+			Key:              constraint.Key,
+			MaxPodsPerDomain: *constraint.MaxPodsPerDomain,
+		},
+	}}, nil
 }
 
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain

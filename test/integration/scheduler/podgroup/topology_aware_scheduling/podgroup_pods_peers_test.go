@@ -26,8 +26,14 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
+	"k8s.io/component-base/metrics/testutil"
+	kubeschedulerconfigv1 "k8s.io/kube-scheduler/config/v1"
 	"k8s.io/kubernetes/pkg/features"
 	"k8s.io/kubernetes/pkg/scheduler"
+	"k8s.io/kubernetes/pkg/scheduler/apis/config"
+	kubeschedulerscheme "k8s.io/kubernetes/pkg/scheduler/apis/config/scheme"
+	"k8s.io/kubernetes/pkg/scheduler/framework/plugins/names"
+	schedmetrics "k8s.io/kubernetes/pkg/scheduler/metrics"
 	st "k8s.io/kubernetes/pkg/scheduler/testing"
 	schedulerutils "k8s.io/kubernetes/test/integration/scheduler"
 	stepsframework "k8s.io/kubernetes/test/integration/scheduler/podgroup/stepsframework"
@@ -327,5 +333,103 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPodsScopeWithOpportunisticBatching checks that the limit of a scope: Pods constraint
+// holds with and without opportunistic batching, and that with it pods of the group are
+// placed on hinted nodes.
+func TestPodsScopeWithOpportunisticBatching(t *testing.T) {
+	for _, batching := range []bool{true, false} {
+		t.Run(fmt.Sprintf("OpportunisticBatching=%v", batching), func(t *testing.T) {
+			testPodsScopeWithOpportunisticBatching(t, batching)
+		})
+	}
+}
+
+func testPodsScopeWithOpportunisticBatching(t *testing.T, batching bool) {
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+		features.CompositePodGroup:               true,
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.TopologyChildPlacement:          true,
+		features.OpportunisticBatching:           batching,
+	})
+	// PodTopologySpread does not sign pods while it has default constraints.
+	gvk := kubeschedulerconfigv1.SchemeGroupVersion.WithKind("KubeSchedulerConfiguration")
+	cfg := config.KubeSchedulerConfiguration{}
+	if _, _, err := kubeschedulerscheme.Codecs.UniversalDecoder().Decode(nil, &gvk, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, pluginConfig := range cfg.Profiles[0].PluginConfig {
+		if pluginConfig.Name == names.PodTopologySpread {
+			args := pluginConfig.Args.(*config.PodTopologySpreadArgs)
+			args.DefaultConstraints = []v1.TopologySpreadConstraint{}
+			args.DefaultingType = config.ListDefaulting
+		}
+	}
+	testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-pods-batching",
+		scheduler.WithProfiles(cfg.Profiles...),
+		scheduler.WithPodMaxBackoffSeconds(0),
+		scheduler.WithPodInitialBackoffSeconds(0),
+	)
+	hintUsed := func() float64 {
+		v, err := testutil.GetCounterMetricValue(schedmetrics.BatchAttemptStats.WithLabelValues(v1.DefaultSchedulerName, schedmetrics.BatchAttemptHintUsed))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	before := hintUsed()
+
+	const racks, nodesPerRack, maxPerRack = 4, 3, 2
+	var nodes []*v1.Node
+	for r := 1; r <= racks; r++ {
+		for n := 1; n <= nodesPerRack; n++ {
+			nodes = append(nodes, makeNodeWithCPU(fmt.Sprintf("node-r%d-%d", r, n), fmt.Sprintf("rack-%d", r), "zone-1", "4"))
+		}
+	}
+	var pods []*v1.Pod
+	var podNames []string
+	for i := 1; i <= racks*maxPerRack; i++ {
+		podNames = append(podNames, fmt.Sprintf("p%d", i))
+		pods = append(pods, makePod(podNames[i-1], "pg"))
+	}
+	steps := []stepsframework.Step{
+		{Name: "Create 4 racks of 3 nodes", CreateNodes: nodes},
+		{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withTopology(rootBasic("pg", ""), podsScope("rack", maxPerRack))},
+		{Name: "Create 8 pods", CreatePods: pods},
+		{Name: "Verify all pods are scheduled", WaitForPodsScheduled: podNames},
+		{Name: "Create a ninth pod", CreatePods: []*v1.Pod{makePod("p9", "pg")}},
+		{Name: "Verify it is not scheduled: every rack has 2 pods of the group", WaitForPodsUnschedulable: []string{"p9"}},
+	}
+	if err := stepsframework.RunSteps(testCtx, t, testCtx.Namespace(), steps); err != nil {
+		t.Fatal(err)
+	}
+
+	perRack := map[string]int{}
+	for _, name := range podNames {
+		pod, err := testCtx.Client().CoreV1().Pods(testCtx.Namespace()).Get(testCtx, name, metav1.GetOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		node, err := testCtx.Client().CoreV1().Nodes().Get(testCtx, pod.Spec.NodeName, metav1.GetOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		perRack[node.Labels["rack"]]++
+	}
+	for rack, n := range perRack {
+		if n > maxPerRack {
+			t.Errorf("%d pods in %s, the limit is %d", n, rack, maxPerRack)
+		}
+	}
+	used := hintUsed() - before
+	t.Logf("%v of %d pods were placed on a hinted node", used, len(pods))
+	if batching && used == 0 {
+		t.Errorf("no pod was placed on a hinted node")
+	}
+	if !batching && used != 0 {
+		t.Errorf("%v pods were placed on a hinted node with batching disabled", used)
 	}
 }

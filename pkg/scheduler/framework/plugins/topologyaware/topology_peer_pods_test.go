@@ -459,10 +459,14 @@ func TestSignPod(t *testing.T) {
 		podGroup     string
 		disableGate  bool
 		wantSignable bool
+		wantFragment *podsConstraintSignature
 	}{
-		"pod without a group":                        {wantSignable: true},
-		"group without a Pods constraint":            {podGroup: "plain", wantSignable: true},
-		"group with a Pods constraint":               {podGroup: "limited"},
+		"pod without a group":             {wantSignable: true},
+		"group without a Pods constraint": {podGroup: "plain", wantSignable: true},
+		"group with a Pods constraint": {podGroup: "limited", wantSignable: true,
+			wantFragment: &podsConstraintSignature{Namespace: testNamespace, PodGroup: "limited", Key: "rack", MaxPodsPerDomain: 1}},
+		"another group with the same constraint signs differently": {podGroup: "limited-2", wantSignable: true,
+			wantFragment: &podsConstraintSignature{Namespace: testNamespace, PodGroup: "limited-2", Key: "rack", MaxPodsPerDomain: 1}},
 		"group that is not in the cache":             {podGroup: "unknown"},
 		"gate disabled: Pods constraint is not read": {podGroup: "limited", disableGate: true, wantSignable: true},
 	}
@@ -475,7 +479,7 @@ func TestSignPod(t *testing.T) {
 				features.TopologyChildPlacement:          !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
-			podGroups := []*schedulingv1beta1.PodGroup{rootPodGroup("plain", "", selfConstraint("rack")), rootPodGroup("limited", "", podsConstraintFor("rack", 1))}
+			podGroups := []*schedulingv1beta1.PodGroup{rootPodGroup("plain", "", selfConstraint("rack")), rootPodGroup("limited", "", podsConstraintFor("rack", 1)), rootPodGroup("limited-2", "", podsConstraintFor("rack", 1))}
 			snapshot := peerTestSnapshot(t, podGroups, nil, nil, nil)
 			fh, err := runtime.NewFramework(tCtx, nil, nil, runtime.WithSnapshotSharedLister(snapshot), runtime.WithPodGroupManager(testPodGroupManager{snapshot}))
 			if err != nil {
@@ -489,9 +493,16 @@ func TestSignPod(t *testing.T) {
 			if tt.podGroup != "" {
 				w = w.PodGroupName(tt.podGroup)
 			}
-			_, status := pl.SignPod(tCtx, w.Obj())
+			fragments, status := pl.SignPod(tCtx, w.Obj())
 			if status.IsSuccess() != tt.wantSignable {
 				t.Errorf("expected signable=%v, got status %v", tt.wantSignable, status)
+			}
+			var want []fwk.SignFragment
+			if tt.wantFragment != nil {
+				want = []fwk.SignFragment{{Key: fwk.PodsConstraintSignerName, Value: *tt.wantFragment}}
+			}
+			if diff := cmp.Diff(want, fragments); diff != "" {
+				t.Errorf("unexpected fragments (-want,+got):\n%s", diff)
 			}
 		})
 	}
