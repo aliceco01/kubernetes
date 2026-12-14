@@ -58,10 +58,14 @@
     "schedulingConstraints": {
       "topology": [
         {
+          "key": "keyValue"
+        }
+      ],
+      "spreading": [
+        {
           "key": "keyValue",
-          "scope": "scopeValue",
-          "maxGroupsPerDomain": 3,
-          "maxPodsPerDomain": 4,
+          "maxGroupsPerDomain": 2,
+          "maxPodsPerDomain": 3,
           "groupSelector": {
             "matchLabels": {
               "matchLabelsKey": "matchLabelsValue"

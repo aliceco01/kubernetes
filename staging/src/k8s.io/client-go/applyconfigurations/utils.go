@@ -2016,6 +2016,8 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &applyconfigurationsschedulingv1alpha3.PodGroupTemplateApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TopologyConstraint"):
 		return &applyconfigurationsschedulingv1alpha3.TopologyConstraintApplyConfiguration{}
+	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TopologySpreadingConstraint"):
+		return &applyconfigurationsschedulingv1alpha3.TopologySpreadingConstraintApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TypedLocalObjectReference"):
 		return &applyconfigurationsschedulingv1alpha3.TypedLocalObjectReferenceApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("Workload"):
@@ -2066,6 +2068,8 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &applyconfigurationsschedulingv1beta1.PriorityClassApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("TopologyConstraint"):
 		return &applyconfigurationsschedulingv1beta1.TopologyConstraintApplyConfiguration{}
+	case schedulingv1beta1.SchemeGroupVersion.WithKind("TopologySpreadingConstraint"):
+		return &applyconfigurationsschedulingv1beta1.TopologySpreadingConstraintApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("TypedLocalObjectReference"):
 		return &applyconfigurationsschedulingv1beta1.TypedLocalObjectReferenceApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("Workload"):

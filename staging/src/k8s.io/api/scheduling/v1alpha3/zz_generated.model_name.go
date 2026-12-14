@@ -157,6 +157,11 @@ func (in TopologyConstraint) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in TopologySpreadingConstraint) OpenAPIModelName() string {
+	return "io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in TypedLocalObjectReference) OpenAPIModelName() string {
 	return "io.k8s.api.scheduling.v1alpha3.TypedLocalObjectReference"
 }

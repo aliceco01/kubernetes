@@ -18,11 +18,6 @@ limitations under the License.
 
 package v1alpha3
 
-import (
-	schedulingv1alpha3 "k8s.io/api/scheduling/v1alpha3"
-	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
-)
-
 // TopologyConstraintApplyConfiguration represents a declarative configuration of the TopologyConstraint type for use
 // with apply.
 //
@@ -35,40 +30,6 @@ type TopologyConstraintApplyConfiguration struct {
 	// so pods within the PodGroup cannot be scheduled onto them.
 	// Examples: "topology.kubernetes.io/rack"
 	Key *string `json:"key,omitempty"`
-	// scope selects what the constraint applies to.
-	// Self: all pods of this group are placed in a single domain of key.
-	// Children: limits how many direct children of this CompositePodGroup
-	// may have pods in the same domain of key. Only valid on a CompositePodGroup.
-	// Pods: limits how many pods of this PodGroup may be placed in the same
-	// domain of key. Only valid on a PodGroup.
-	// Peers: this group is placed in a single domain of key, and the number of
-	// groups in that domain, counting this group and the groups selected by
-	// groupSelector, is limited.
-	// Defaults to Self when unset.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	Scope *schedulingv1alpha3.TopologyConstraintScope `json:"scope,omitempty"`
-	// maxGroupsPerDomain is the maximum number of direct children of this
-	// CompositePodGroup that may have pods in the same domain of key.
-	// 1 places each child in a domain of its own.
-	// With scope Peers it is the maximum number of groups, counting this group
-	// and the groups selected by groupSelector, that may have pods in the same
-	// domain of key.
-	// Required when scope is Children or Peers, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty"`
-	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may
-	// be placed in the same domain of key.
-	// 1 places each pod in a domain of its own.
-	// Required when scope is Pods, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty"`
-	// groupSelector selects the PodGroups and CompositePodGroups in the
-	// namespace of this group that count against maxGroupsPerDomain, by their
-	// labels. Groups do not need a common parent. The limit also applies to a
-	// selected group that is scheduled after this one.
-	// Required when scope is Peers, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	GroupSelector *v1.LabelSelectorApplyConfiguration `json:"groupSelector,omitempty"`
 }
 
 // TopologyConstraintApplyConfiguration constructs a declarative configuration of the TopologyConstraint type for use with
@@ -82,37 +43,5 @@ func TopologyConstraint() *TopologyConstraintApplyConfiguration {
 // If called multiple times, the Key field is set to the value of the last call.
 func (b *TopologyConstraintApplyConfiguration) WithKey(value string) *TopologyConstraintApplyConfiguration {
 	b.Key = &value
-	return b
-}
-
-// WithScope sets the Scope field in the declarative configuration to the given value
-// and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the Scope field is set to the value of the last call.
-func (b *TopologyConstraintApplyConfiguration) WithScope(value schedulingv1alpha3.TopologyConstraintScope) *TopologyConstraintApplyConfiguration {
-	b.Scope = &value
-	return b
-}
-
-// WithMaxGroupsPerDomain sets the MaxGroupsPerDomain field in the declarative configuration to the given value
-// and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the MaxGroupsPerDomain field is set to the value of the last call.
-func (b *TopologyConstraintApplyConfiguration) WithMaxGroupsPerDomain(value int32) *TopologyConstraintApplyConfiguration {
-	b.MaxGroupsPerDomain = &value
-	return b
-}
-
-// WithMaxPodsPerDomain sets the MaxPodsPerDomain field in the declarative configuration to the given value
-// and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the MaxPodsPerDomain field is set to the value of the last call.
-func (b *TopologyConstraintApplyConfiguration) WithMaxPodsPerDomain(value int32) *TopologyConstraintApplyConfiguration {
-	b.MaxPodsPerDomain = &value
-	return b
-}
-
-// WithGroupSelector sets the GroupSelector field in the declarative configuration to the given value
-// and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the GroupSelector field is set to the value of the last call.
-func (b *TopologyConstraintApplyConfiguration) WithGroupSelector(value *v1.LabelSelectorApplyConfiguration) *TopologyConstraintApplyConfiguration {
-	b.GroupSelector = value
 	return b
 }

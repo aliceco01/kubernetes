@@ -24,8 +24,12 @@ package v1alpha3
 // PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.
 type PodGroupSchedulingConstraintsApplyConfiguration struct {
 	// topology defines the topology constraints for the pod group.
-	// At most one constraint of each scope can be specified: Self, Pods and Peers.
+	// Currently only a single topology constraint can be specified. This may change in the future.
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
+	// spreading limits how many groups or pods are placed in the same topology domain.
+	// At most one constraint of each form can be specified: a pod limit and a peer limit.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	Spreading []TopologySpreadingConstraintApplyConfiguration `json:"spreading,omitempty"`
 }
 
 // PodGroupSchedulingConstraintsApplyConfiguration constructs a declarative configuration of the PodGroupSchedulingConstraints type for use with
@@ -43,6 +47,19 @@ func (b *PodGroupSchedulingConstraintsApplyConfiguration) WithTopology(values ..
 			panic("nil value passed to WithTopology")
 		}
 		b.Topology = append(b.Topology, *values[i])
+	}
+	return b
+}
+
+// WithSpreading adds the given value to the Spreading field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the Spreading field.
+func (b *PodGroupSchedulingConstraintsApplyConfiguration) WithSpreading(values ...*TopologySpreadingConstraintApplyConfiguration) *PodGroupSchedulingConstraintsApplyConfiguration {
+	for i := range values {
+		if values[i] == nil {
+			panic("nil value passed to WithSpreading")
+		}
+		b.Spreading = append(b.Spreading, *values[i])
 	}
 	return b
 }

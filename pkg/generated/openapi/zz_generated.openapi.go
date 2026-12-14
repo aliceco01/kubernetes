@@ -1256,6 +1256,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1alpha3.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                           schema_k8sio_api_scheduling_v1alpha3_SingleCompositeDisruptionMode(ref),
 		schedulingv1alpha3.SingleDisruptionMode{}.OpenAPIModelName():                                                    schema_k8sio_api_scheduling_v1alpha3_SingleDisruptionMode(ref),
 		schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName():                                                      schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref),
+		schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName():                                             schema_k8sio_api_scheduling_v1alpha3_TopologySpreadingConstraint(ref),
 		schedulingv1alpha3.TypedLocalObjectReference{}.OpenAPIModelName():                                               schema_k8sio_api_scheduling_v1alpha3_TypedLocalObjectReference(ref),
 		schedulingv1alpha3.Workload{}.OpenAPIModelName():                                                                schema_k8sio_api_scheduling_v1alpha3_Workload(ref),
 		schedulingv1alpha3.WorkloadList{}.OpenAPIModelName():                                                            schema_k8sio_api_scheduling_v1alpha3_WorkloadList(ref),
@@ -1290,6 +1291,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1beta1.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                            schema_k8sio_api_scheduling_v1beta1_SingleCompositeDisruptionMode(ref),
 		schedulingv1beta1.SingleDisruptionMode{}.OpenAPIModelName():                                                     schema_k8sio_api_scheduling_v1beta1_SingleDisruptionMode(ref),
 		schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName():                                                       schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref),
+		schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName():                                              schema_k8sio_api_scheduling_v1beta1_TopologySpreadingConstraint(ref),
 		schedulingv1beta1.TypedLocalObjectReference{}.OpenAPIModelName():                                                schema_k8sio_api_scheduling_v1beta1_TypedLocalObjectReference(ref),
 		schedulingv1beta1.Workload{}.OpenAPIModelName():                                                                 schema_k8sio_api_scheduling_v1beta1_Workload(ref),
 		schedulingv1beta1.WorkloadList{}.OpenAPIModelName():                                                             schema_k8sio_api_scheduling_v1beta1_WorkloadList(ref),
@@ -58066,7 +58068,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
+							Description: "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58077,11 +58079,29 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 					},
+					"spreading": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58581,7 +58601,7 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
+							Description: "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58592,11 +58612,29 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 					},
+					"spreading": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58919,31 +58957,45 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.Referenc
 							Format:      "",
 						},
 					},
-					"scope": {
+				},
+				Required: []string{"key"},
+			},
+		},
+	}
+}
+
+func schema_k8sio_api_scheduling_v1alpha3_TopologySpreadingConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"key": {
 						SchemaProps: spec.SchemaProps{
-							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Peers\"` limits how many groups, selected by labels, share a domain with this group.\n - `\"Pods\"` limits how many pods of a PodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
+							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
-							Enum:        []interface{}{"Children", "Peers", "Pods", "Self"},
 						},
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. Without groupSelector it counts the direct children of this CompositePodGroup, and each child is placed in a single domain of key. 1 places each child in a domain of its own. This form is only valid on a CompositePodGroup. With groupSelector it counts this group and the selected groups, and this group is placed in a single domain of key.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"maxPodsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Only valid on a PodGroup.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"groupSelector": {
 						SchemaProps: spec.SchemaProps{
-							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Only valid together with maxGroupsPerDomain.",
 							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},
@@ -59400,7 +59452,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the composite pod group. At most one constraint of each scope can be specified: Self, Children and Peers.",
+							Description: "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -59411,11 +59463,29 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 					},
+					"spreading": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -59915,7 +59985,7 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "topology defines the topology constraints for the pod group. At most one constraint of each scope can be specified: Self, Pods and Peers.",
+							Description: "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -59926,11 +59996,29 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 					},
+					"spreading": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -60369,31 +60457,45 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref common.Reference
 							Format:      "",
 						},
 					},
-					"scope": {
+				},
+				Required: []string{"key"},
+			},
+		},
+	}
+}
+
+func schema_k8sio_api_scheduling_v1beta1_TopologySpreadingConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"key": {
 						SchemaProps: spec.SchemaProps{
-							Description: "scope selects what the constraint applies to. Self: all pods of this group are placed in a single domain of key. Children: limits how many direct children of this CompositePodGroup may have pods in the same domain of key. Only valid on a CompositePodGroup. Pods: limits how many pods of this PodGroup may be placed in the same domain of key. Only valid on a PodGroup. Peers: this group is placed in a single domain of key, and the number of groups in that domain, counting this group and the groups selected by groupSelector, is limited. Defaults to Self when unset. This field is only available when the TopologyChildPlacement feature gate is enabled.\n\n\nPossible enum values:\n - `\"Children\"` limits how many children of a CompositePodGroup share a domain.\n - `\"Peers\"` limits how many groups, selected by labels, share a domain with this group.\n - `\"Pods\"` limits how many pods of a PodGroup share a domain.\n - `\"Self\"` places all pods of the group in a single domain.",
+							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
+							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
-							Enum:        []interface{}{"Children", "Peers", "Pods", "Self"},
 						},
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of direct children of this CompositePodGroup that may have pods in the same domain of key. 1 places each child in a domain of its own. With scope Peers it is the maximum number of groups, counting this group and the groups selected by groupSelector, that may have pods in the same domain of key. Required when scope is Children or Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. Without groupSelector it counts the direct children of this CompositePodGroup, and each child is placed in a single domain of key. 1 places each child in a domain of its own. This form is only valid on a CompositePodGroup. With groupSelector it counts this group and the selected groups, and this group is placed in a single domain of key.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"maxPodsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when scope is Pods, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Only valid on a PodGroup.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"groupSelector": {
 						SchemaProps: spec.SchemaProps{
-							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Required when scope is Peers, forbidden otherwise. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Only valid together with maxGroupsPerDomain.",
 							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},

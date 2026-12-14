@@ -15992,6 +15992,12 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingConstraints
   map:
     fields:
+    - name: spreading
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+          elementRelationship: atomic
     - name: topology
       type:
         list:
@@ -16165,6 +16171,12 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingConstraints
   map:
     fields:
+    - name: spreading
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+          elementRelationship: atomic
     - name: topology
       type:
         list:
@@ -16304,6 +16316,13 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.TopologyConstraint
   map:
     fields:
+    - name: key
+      type:
+        scalar: string
+      default: ""
+- name: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+  map:
+    fields:
     - name: groupSelector
       type:
         namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
@@ -16317,9 +16336,6 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: maxPodsPerDomain
       type:
         scalar: numeric
-    - name: scope
-      type:
-        scalar: string
 - name: io.k8s.api.scheduling.v1alpha3.TypedLocalObjectReference
   map:
     fields:
@@ -16478,6 +16494,12 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.CompositePodGroupSchedulingConstraints
   map:
     fields:
+    - name: spreading
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+          elementRelationship: atomic
     - name: topology
       type:
         list:
@@ -16651,6 +16673,12 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.PodGroupSchedulingConstraints
   map:
     fields:
+    - name: spreading
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+          elementRelationship: atomic
     - name: topology
       type:
         list:
@@ -16816,6 +16844,13 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.TopologyConstraint
   map:
     fields:
+    - name: key
+      type:
+        scalar: string
+      default: ""
+- name: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+  map:
+    fields:
     - name: groupSelector
       type:
         namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
@@ -16829,9 +16864,6 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: maxPodsPerDomain
       type:
         scalar: numeric
-    - name: scope
-      type:
-        scalar: string
 - name: io.k8s.api.scheduling.v1beta1.TypedLocalObjectReference
   map:
     fields:

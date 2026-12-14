@@ -45,7 +45,7 @@ spec:
     resourceClaimName: resourceClaimNameValue
     resourceClaimTemplateName: resourceClaimTemplateNameValue
   schedulingConstraints:
-    topology:
+    spreading:
     - groupSelector:
         matchExpressions:
         - key: keyValue
@@ -55,9 +55,10 @@ spec:
         matchLabels:
           matchLabelsKey: matchLabelsValue
       key: keyValue
-      maxGroupsPerDomain: 3
-      maxPodsPerDomain: 4
-      scope: scopeValue
+      maxGroupsPerDomain: 2
+      maxPodsPerDomain: 3
+    topology:
+    - key: keyValue
   schedulingPolicy:
     basic: {}
     gang:
