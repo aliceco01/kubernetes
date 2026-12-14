@@ -17,13 +17,11 @@ limitations under the License.
 package podgroup
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	genericapirequest "k8s.io/apiserver/pkg/endpoints/request"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
 	"k8s.io/kubernetes/pkg/apis/scheduling"
@@ -32,15 +30,17 @@ import (
 )
 
 func TestPodsAndPeersConstraints(t *testing.T) {
-	zone := scheduling.TopologyConstraint{Key: "zone"}
-	rackPods := scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopePods), MaxPodsPerDomain: ptr.To[int32](1)}
-	rackPeers := scheduling.TopologyConstraint{
-		Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopePeers), MaxGroupsPerDomain: ptr.To[int32](1),
+	rackPods := scheduling.TopologySpreadingConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	rackPeers := scheduling.TopologySpreadingConstraint{
+		Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1),
 		GroupSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}},
 	}
-	specWith := func(constraints ...scheduling.TopologyConstraint) *scheduling.PodGroupSpec {
+	specWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.PodGroupSpec {
 		return &scheduling.PodGroupSpec{
-			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Topology: append([]scheduling.TopologyConstraint(nil), constraints...)},
+			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
+				Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
+				Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+			},
 		}
 	}
 
@@ -50,19 +50,25 @@ func TestPodsAndPeersConstraints(t *testing.T) {
 		obj      *scheduling.PodGroupSpec
 		expected *scheduling.PodGroupSpec
 	}{
-		"gate on: Pods and Peers entries kept on create": {
+		"gate on: pod and peer limits kept on create": {
 			gate:     true,
-			obj:      specWith(zone, rackPods, rackPeers),
-			expected: specWith(zone, rackPods, rackPeers),
+			obj:      specWith(rackPods, rackPeers),
+			expected: specWith(rackPods, rackPeers),
 		},
-		"gate off: Pods and Peers entries dropped as a whole on create": {
-			obj:      specWith(zone, rackPods, rackPeers),
-			expected: specWith(zone),
+		"gate off: pod and peer limits dropped on create, topology kept": {
+			obj:      specWith(rackPods, rackPeers),
+			expected: specWith(),
 		},
-		"gate off: entries kept on update when the old object has them": {
+		// The whole list is kept, including a constraint the old object did not have.
+		"gate off: limits kept on update when the old object has one": {
 			old:      specWith(rackPods),
-			obj:      specWith(rackPods),
-			expected: specWith(rackPods),
+			obj:      specWith(rackPods, rackPeers),
+			expected: specWith(rackPods, rackPeers),
+		},
+		"gate off: limits dropped on update when the old object has none": {
+			old:      specWith(),
+			obj:      specWith(rackPods, rackPeers),
+			expected: specWith(),
 		},
 	}
 	for name, tc := range tests {
@@ -79,21 +85,4 @@ func TestPodsAndPeersConstraints(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("warnings on create", func(t *testing.T) {
-		podGroup := &scheduling.PodGroup{Spec: *specWith(zone, rackPods, rackPeers)}
-		warnings := NewStrategy().WarningsOnCreate(genericapirequest.NewContext(), podGroup)
-		if len(warnings) != 2 {
-			t.Fatalf("expected 2 warnings, got %v", warnings)
-		}
-		if !strings.HasPrefix(warnings[0], "spec.schedulingConstraints.topology[1].scope: ") || !strings.Contains(warnings[0], `"Pods"`) {
-			t.Errorf("unexpected warning for the Pods constraint: %s", warnings[0])
-		}
-		if !strings.HasPrefix(warnings[1], "spec.schedulingConstraints.topology[2].scope: ") || !strings.Contains(warnings[1], `"Peers"`) {
-			t.Errorf("unexpected warning for the Peers constraint: %s", warnings[1])
-		}
-		if got := NewStrategy().WarningsOnCreate(genericapirequest.NewContext(), &scheduling.PodGroup{Spec: *specWith(zone)}); len(got) != 0 {
-			t.Errorf("expected no warnings for a Self constraint, got %v", got)
-		}
-	})
 }

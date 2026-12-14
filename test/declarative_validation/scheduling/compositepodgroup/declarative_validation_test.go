@@ -118,37 +118,37 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input: mkValidCompositePodGroup(addTopologyConstraint("foo")),
 		},
 		"schedulingConstraints with multiple topology constraints": {
-			input: mkValidCompositePodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar"), addTopologyConstraint("baz"), addTopologyConstraint("qux")),
-			expectedErrs: field.ErrorList{
-				field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 4, 3).WithOrigin("maxItems"),
-				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative(),
-				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(2).Child("scope"), nil).MarkFromImperative(),
-				field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(3).Child("scope"), nil).MarkFromImperative(),
-			},
-		},
-		"topology constraint with maxPodsPerDomain below minimum": {
-			input: mkValidCompositePodGroup(func(obj *scheduling.CompositePodGroup) {
-				obj.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: []scheduling.TopologyConstraint{{Key: "rack", MaxPodsPerDomain: ptr.To[int32](0)}}}
-			}),
-			expectedErrs: field.ErrorList{
-				field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
-				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
-			},
-		},
-		"two Self topology constraints": {
 			input:        mkValidCompositePodGroup(addTopologyConstraint("foo"), addTopologyConstraint("bar")),
-			expectedErrs: field.ErrorList{field.Duplicate(field.NewPath("spec", "schedulingConstraints", "topology").Index(1).Child("scope"), nil).MarkFromImperative()},
+			expectedErrs: field.ErrorList{field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 2, 1).WithOrigin("maxItems")},
 		},
-		"valid Self and Children topology constraints": {
-			input: mkValidCompositePodGroup(addTopologyConstraint("zone"), addChildrenTopologyConstraint("rack", 1)),
+		"valid spreading with a child limit and a peer limit": {
+			input: mkValidCompositePodGroup(setSpreadingConstraints(childLimit("rack", 1), peerLimit("rack", 1))),
 		},
-		"topology constraint with unsupported scope": {
-			input:        mkValidCompositePodGroup(addTopologyConstraintWithScope("rack", "Bogus")),
-			expectedErrs: field.ErrorList{field.NotSupported[string](field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("scope"), nil, nil)},
+		"too many spreading constraints": {
+			input: mkValidCompositePodGroup(setSpreadingConstraints(childLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			expectedErrs: field.ErrorList{
+				field.TooMany(field.NewPath("spec", "schedulingConstraints", "spreading"), 3, 2).WithOrigin("maxItems"),
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "spreading").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+			},
 		},
-		"Children topology constraint with maxGroupsPerDomain below minimum": {
-			input:        mkValidCompositePodGroup(addChildrenTopologyConstraint("rack", 0)),
-			expectedErrs: field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "topology").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
+		"spreading constraint with maxGroupsPerDomain below minimum": {
+			input:        mkValidCompositePodGroup(setSpreadingConstraints(childLimit("rack", 0))),
+			expectedErrs: field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
+		},
+		"spreading constraint with maxPodsPerDomain below minimum": {
+			input: mkValidCompositePodGroup(setSpreadingConstraints(podLimit("rack", 0))),
+			expectedErrs: field.ErrorList{
+				field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
+			},
+		},
+		"spreading constraint with empty key": {
+			input:        mkValidCompositePodGroup(setSpreadingConstraints(childLimit("", 1))),
+			expectedErrs: field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("key"), "")},
+		},
+		"spreading constraint with invalid key": {
+			input:        mkValidCompositePodGroup(setSpreadingConstraints(childLimit("Example.com/Foo", 1))),
+			expectedErrs: field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("key"), nil, "").WithOrigin("format=k8s-label-key")},
 		},
 		"valid with empty schedulingConstraints": {
 			input: mkValidCompositePodGroup(setSchedulingConstraints()),
@@ -652,28 +652,6 @@ func setSchedulingConstraints() func(obj *scheduling.CompositePodGroup) {
 	}
 }
 
-func addChildrenTopologyConstraint(key string, maxGroupsPerDomain int32) func(obj *scheduling.CompositePodGroup) {
-	return func(obj *scheduling.CompositePodGroup) {
-		if obj.Spec.SchedulingConstraints == nil {
-			setSchedulingConstraints()(obj)
-		}
-		obj.Spec.SchedulingConstraints.Topology = append(obj.Spec.SchedulingConstraints.Topology, scheduling.TopologyConstraint{
-			Key:                key,
-			Scope:              ptr.To(scheduling.TopologyConstraintScopeChildren),
-			MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
-		})
-	}
-}
-
-func addTopologyConstraintWithScope(key string, scope scheduling.TopologyConstraintScope) func(obj *scheduling.CompositePodGroup) {
-	return func(obj *scheduling.CompositePodGroup) {
-		if obj.Spec.SchedulingConstraints == nil {
-			setSchedulingConstraints()(obj)
-		}
-		obj.Spec.SchedulingConstraints.Topology = append(obj.Spec.SchedulingConstraints.Topology, scheduling.TopologyConstraint{Key: key, Scope: ptr.To(scope)})
-	}
-}
-
 func addTopologyConstraint(value string) func(obj *scheduling.CompositePodGroup) {
 	return func(obj *scheduling.CompositePodGroup) {
 		if obj.Spec.SchedulingConstraints == nil {
@@ -689,5 +667,30 @@ func setLabel(k, v string) func(obj *scheduling.CompositePodGroup) {
 			obj.Labels = make(map[string]string)
 		}
 		obj.Labels[k] = v
+	}
+}
+
+func setSpreadingConstraints(constraints ...scheduling.TopologySpreadingConstraint) func(obj *scheduling.CompositePodGroup) {
+	return func(obj *scheduling.CompositePodGroup) {
+		if obj.Spec.SchedulingConstraints == nil {
+			setSchedulingConstraints()(obj)
+		}
+		obj.Spec.SchedulingConstraints.Spreading = constraints
+	}
+}
+
+func podLimit(key string, maxPods int32) scheduling.TopologySpreadingConstraint {
+	return scheduling.TopologySpreadingConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+}
+
+func childLimit(key string, maxGroups int32) scheduling.TopologySpreadingConstraint {
+	return scheduling.TopologySpreadingConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
+}
+
+func peerLimit(key string, maxGroups int32) scheduling.TopologySpreadingConstraint {
+	return scheduling.TopologySpreadingConstraint{
+		Key:                key,
+		MaxGroupsPerDomain: ptr.To(maxGroups),
+		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": "foo"}},
 	}
 }

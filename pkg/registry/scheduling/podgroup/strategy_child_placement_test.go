@@ -29,13 +29,14 @@ import (
 )
 
 func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
-	zone := scheduling.TopologyConstraint{Key: "zone"}
-	zoneSelf := scheduling.TopologyConstraint{Key: "zone", Scope: ptr.To(scheduling.TopologyConstraintScopeSelf)}
-	rackChildren := scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopeChildren), MaxGroupsPerDomain: ptr.To[int32](1)}
-
-	podGroupWith := func(constraints ...scheduling.TopologyConstraint) *scheduling.PodGroup {
+	// Validation rejects a child limit on a PodGroup, but with the gate off it must be dropped before that.
+	rackChildLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+	podGroupWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.PodGroup {
 		return &scheduling.PodGroup{Spec: scheduling.PodGroupSpec{
-			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Topology: append([]scheduling.TopologyConstraint(nil), constraints...)},
+			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
+				Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
+				Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+			},
 		}}
 	}
 
@@ -45,28 +46,24 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 		obj      *scheduling.PodGroup
 		expected *scheduling.PodGroup
 	}{
-		"gate on: explicit Self scope kept on create": {
+		"gate on: kept on create": {
 			gate:     true,
-			obj:      podGroupWith(zoneSelf),
-			expected: podGroupWith(zoneSelf),
+			obj:      podGroupWith(rackChildLimit),
+			expected: podGroupWith(rackChildLimit),
 		},
-		"gate off: explicit Self scope cleared on create, key kept": {
-			obj:      podGroupWith(zoneSelf),
-			expected: podGroupWith(zone),
-		},
-		"gate off: Children entry dropped as a whole on create": {
-			obj:      podGroupWith(zone, rackChildren),
-			expected: podGroupWith(zone),
+		"gate off: spreading dropped on create, topology kept": {
+			obj:      podGroupWith(rackChildLimit),
+			expected: podGroupWith(),
 		},
 		"gate off: kept on update when already in use": {
-			old:      podGroupWith(zoneSelf),
-			obj:      podGroupWith(zoneSelf),
-			expected: podGroupWith(zoneSelf),
+			old:      podGroupWith(rackChildLimit),
+			obj:      podGroupWith(rackChildLimit),
+			expected: podGroupWith(rackChildLimit),
 		},
-		"gate off: cleared on update when the old object did not use it": {
-			old:      podGroupWith(zone),
-			obj:      podGroupWith(zoneSelf),
-			expected: podGroupWith(zone),
+		"gate off: dropped on update when the old object did not use it": {
+			old:      podGroupWith(),
+			obj:      podGroupWith(rackChildLimit),
+			expected: podGroupWith(),
 		},
 	}
 	for name, tc := range tests {

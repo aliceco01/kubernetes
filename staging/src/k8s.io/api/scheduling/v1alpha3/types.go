@@ -762,14 +762,26 @@ type WorkloadReference struct {
 // PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.
 type PodGroupSchedulingConstraints struct {
 	// topology defines the topology constraints for the pod group.
-	// At most one constraint of each scope can be specified: Self, Pods and Peers.
+	// Currently only a single topology constraint can be specified. This may change in the future.
 	//
 	// +optional
 	// +k8s:optional
-	// +k8s:maxItems=3
+	// +k8s:maxItems=1
 	// +listType=atomic
 	// +k8s:listType=atomic
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
+
+	// spreading limits how many groups or pods are placed in the same topology domain.
+	// At most one constraint of each form can be specified: a pod limit and a peer limit.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	// +k8s:optional
+	// +k8s:maxItems=2
+	// +listType=atomic
+	// +k8s:listType=atomic
+	Spreading []TopologySpreadingConstraint `json:"spreading,omitempty" protobuf:"bytes,2,rep,name=spreading"`
 }
 
 // TopologyConstraint defines a topology constraint for a PodGroup.
@@ -785,81 +797,52 @@ type TopologyConstraint struct {
 	// +k8s:required
 	// +k8s:format=k8s-label-key
 	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
-
-	// scope selects what the constraint applies to.
-	// Self: all pods of this group are placed in a single domain of key.
-	// Children: limits how many direct children of this CompositePodGroup
-	// may have pods in the same domain of key. Only valid on a CompositePodGroup.
-	// Pods: limits how many pods of this PodGroup may be placed in the same
-	// domain of key. Only valid on a PodGroup.
-	// Peers: this group is placed in a single domain of key, and the number of
-	// groups in that domain, counting this group and the groups selected by
-	// groupSelector, is limited.
-	// Defaults to Self when unset.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	//
-	// +featureGate=TopologyChildPlacement
-	// +optional
-	// +k8s:optional
-	Scope *TopologyConstraintScope `json:"scope,omitempty" protobuf:"bytes,2,opt,name=scope,casttype=TopologyConstraintScope"`
-
-	// maxGroupsPerDomain is the maximum number of direct children of this
-	// CompositePodGroup that may have pods in the same domain of key.
-	// 1 places each child in a domain of its own.
-	// With scope Peers it is the maximum number of groups, counting this group
-	// and the groups selected by groupSelector, that may have pods in the same
-	// domain of key.
-	// Required when scope is Children or Peers, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	//
-	// +featureGate=TopologyChildPlacement
-	// +optional
-	// +k8s:optional
-	// +k8s:minimum=1
-	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxGroupsPerDomain"`
-
-	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may
-	// be placed in the same domain of key.
-	// 1 places each pod in a domain of its own.
-	// Required when scope is Pods, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	//
-	// +featureGate=TopologyChildPlacement
-	// +optional
-	// +k8s:optional
-	// +k8s:minimum=1
-	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,4,opt,name=maxPodsPerDomain"`
-
-	// groupSelector selects the PodGroups and CompositePodGroups in the
-	// namespace of this group that count against maxGroupsPerDomain, by their
-	// labels. Groups do not need a common parent. The limit also applies to a
-	// selected group that is scheduled after this one.
-	// Required when scope is Peers, forbidden otherwise.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	//
-	// +featureGate=TopologyChildPlacement
-	// +optional
-	// +k8s:optional
-	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,5,opt,name=groupSelector"`
 }
 
-// TopologyConstraintScope selects what a TopologyConstraint applies to.
-// +enum
-// +k8s:enum
-type TopologyConstraintScope string
+// TopologySpreadingConstraint limits how many groups or pods are placed in the
+// same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.
+type TopologySpreadingConstraint struct {
+	// key specifies the key of the node label representing the topology domain.
+	// Nodes where this label is missing or has an empty value do not belong to any domain,
+	// so the pods the constraint applies to cannot be scheduled onto them.
+	//
+	// +required
+	// +k8s:required
+	// +k8s:format=k8s-label-key
+	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
 
-const (
-	// TopologyConstraintScopeSelf places all pods of the group in a single domain.
-	TopologyConstraintScopeSelf TopologyConstraintScope = "Self"
-	// TopologyConstraintScopeChildren limits how many children of a
-	// CompositePodGroup share a domain.
-	TopologyConstraintScopeChildren TopologyConstraintScope = "Children"
-	// TopologyConstraintScopePods limits how many pods of a PodGroup share a domain.
-	TopologyConstraintScopePods TopologyConstraintScope = "Pods"
-	// TopologyConstraintScopePeers limits how many groups, selected by labels,
-	// share a domain with this group.
-	TopologyConstraintScopePeers TopologyConstraintScope = "Peers"
-)
+	// maxGroupsPerDomain is the maximum number of groups that may have pods in the same
+	// domain of key.
+	// Without groupSelector it counts the direct children of this CompositePodGroup, and
+	// each child is placed in a single domain of key. 1 places each child in a
+	// domain of its own. This form is only valid on a CompositePodGroup.
+	// With groupSelector it counts this group and the selected groups, and this group is
+	// placed in a single domain of key.
+	//
+	// +optional
+	// +k8s:optional
+	// +k8s:minimum=1
+	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,2,opt,name=maxGroupsPerDomain"`
+
+	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
+	// the same domain of key. 1 places each pod in a domain of its own.
+	// Only valid on a PodGroup.
+	//
+	// +optional
+	// +k8s:optional
+	// +k8s:minimum=1
+	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxPodsPerDomain"`
+
+	// groupSelector selects the PodGroups and CompositePodGroups in the namespace of
+	// this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
+	// common parent. The limit also applies to a selected group that is
+	// scheduled after this one.
+	// Only valid together with maxGroupsPerDomain.
+	//
+	// +optional
+	// +k8s:optional
+	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,4,opt,name=groupSelector"`
+}
 
 // The reusable workload-aware scheduling building blocks below graduated to
 // scheduling.k8s.io/v1. They remain available here as Go type aliases so that
@@ -1232,14 +1215,26 @@ type CompositePodGroupStatus struct {
 // CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.
 type CompositePodGroupSchedulingConstraints struct {
 	// topology defines the topology constraints for the composite pod group.
-	// At most one constraint of each scope can be specified: Self, Children and Peers.
+	// Currently only a single topology constraint can be specified. This may change in the future.
 	//
 	// +optional
 	// +k8s:optional
-	// +k8s:maxItems=3
+	// +k8s:maxItems=1
 	// +listType=atomic
 	// +k8s:listType=atomic
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
+
+	// spreading limits how many groups or pods are placed in the same topology domain.
+	// At most one constraint of each form can be specified: a child limit and a peer limit.
+	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	//
+	// +featureGate=TopologyChildPlacement
+	// +optional
+	// +k8s:optional
+	// +k8s:maxItems=2
+	// +listType=atomic
+	// +k8s:listType=atomic
+	Spreading []TopologySpreadingConstraint `json:"spreading,omitempty" protobuf:"bytes,2,rep,name=spreading"`
 }
 
 // Well-known condition types for CompositePodGroups.

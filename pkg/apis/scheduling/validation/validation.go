@@ -84,7 +84,7 @@ func ValidatePodGroup(podGroup *scheduling.PodGroup) field.ErrorList {
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if podGroup.Spec.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validatePodGroupTopologyConstraints(podGroup.Spec.SchedulingConstraints.Topology, field.NewPath("spec", "schedulingConstraints", "topology"))...)
+		allErrs = append(allErrs, validatePodGroupSpreadingConstraints(podGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "spreading"))...)
 	}
 	return allErrs
 }
@@ -294,88 +294,74 @@ func validatePodGroupTemplate(pgt *scheduling.PodGroupTemplate, fldPath *field.P
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if pgt.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validatePodGroupTopologyConstraints(pgt.SchedulingConstraints.Topology, fldPath.Child("schedulingConstraints", "topology"))...)
+		allErrs = append(allErrs, validatePodGroupSpreadingConstraints(pgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "spreading"))...)
 	}
 	return allErrs
 }
 
-// validatePodGroupTopologyConstraints validates the topology constraints of a PodGroup.
-// TopologyConstraint is shared with CompositePodGroup, so declarative tags on the type
-// cannot express which scopes each kind accepts.
-func validatePodGroupTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path) field.ErrorList {
-	return validateTopologyConstraints(constraints, fldPath, false)
+// validatePodGroupSpreadingConstraints validates the spreading constraints of a PodGroup.
+// TopologySpreadingConstraint is shared with CompositePodGroup, so declarative tags on the
+// type cannot express which forms each kind accepts.
+func validatePodGroupSpreadingConstraints(constraints *scheduling.PodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
+	return validateSpreadingConstraints(constraints.Spreading, nil, fldPath, false)
 }
 
-// validateCompositePodGroupTopologyConstraints validates the topology constraints of a CompositePodGroup.
-func validateCompositePodGroupTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path) field.ErrorList {
-	return validateTopologyConstraints(constraints, fldPath, true)
+// validateCompositePodGroupSpreadingConstraints validates the spreading constraints of a CompositePodGroup.
+func validateCompositePodGroupSpreadingConstraints(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
+	return validateSpreadingConstraints(constraints.Spreading, constraints.Topology, fldPath, true)
 }
 
-// validateTopologyConstraints allows at most one constraint per scope, rejects Children on a
-// PodGroup and Pods on a CompositePodGroup, requires exactly the fields of each scope, and
-// rejects a Children constraint on the key of the Self constraint.
-func validateTopologyConstraints(constraints []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
+// validateSpreadingConstraints requires exactly one limit per constraint and allows at most
+// one constraint of each form. A child limit (maxGroupsPerDomain without groupSelector) is
+// only valid on a CompositePodGroup and not on the key of a topology constraint. A pod limit
+// (maxPodsPerDomain) is only valid on a PodGroup.
+func validateSpreadingConstraints(constraints []scheduling.TopologySpreadingConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
 	var allErrs field.ErrorList
-	seen := map[scheduling.TopologyConstraintScope]bool{}
-	selfKey := ""
-	for _, c := range constraints {
-		if c.Scope == nil || *c.Scope == scheduling.TopologyConstraintScopeSelf {
-			selfKey = c.Key
-			break
-		}
-	}
+	var childSeen, podSeen, peerSeen bool
 	for i, c := range constraints {
 		idxPath := fldPath.Index(i)
-		scope := scheduling.TopologyConstraintScopeSelf
-		if c.Scope != nil {
-			scope = *c.Scope
-		}
-		scopeAllowed := true
 		switch {
-		case scope == scheduling.TopologyConstraintScopeChildren && !composite:
-			allErrs = append(allErrs, field.Invalid(idxPath.Child("scope"), scope, "Children is only valid on a CompositePodGroup"))
-			scopeAllowed = false
-		case scope == scheduling.TopologyConstraintScopePods && composite:
-			allErrs = append(allErrs, field.Invalid(idxPath.Child("scope"), scope, "Pods is only valid on a PodGroup"))
-			scopeAllowed = false
-		}
-		if scopeAllowed {
-			if seen[scope] {
-				allErrs = append(allErrs, field.Duplicate(idxPath.Child("scope"), scope))
+		case c.MaxGroupsPerDomain == nil && c.MaxPodsPerDomain == nil:
+			allErrs = append(allErrs, field.Required(idxPath, "one of maxGroupsPerDomain and maxPodsPerDomain must be set"))
+		case c.MaxGroupsPerDomain != nil && c.MaxPodsPerDomain != nil:
+			allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "may not be set together with maxGroupsPerDomain"))
+		case c.MaxPodsPerDomain != nil:
+			if composite {
+				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "only valid on a PodGroup"))
+				break
 			}
-			seen[scope] = true
+			if podSeen {
+				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "at most one constraint may set maxPodsPerDomain"))
+			}
+			podSeen = true
+		case c.GroupSelector == nil:
+			if !composite {
+				allErrs = append(allErrs, field.Required(idxPath.Child("groupSelector"), "required with maxGroupsPerDomain on a PodGroup, which has no children"))
+				break
+			}
+			if childSeen {
+				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxGroupsPerDomain"), "at most one constraint may set maxGroupsPerDomain without groupSelector"))
+			}
+			childSeen = true
+			// All children in one domain of a key and in different domains of it can't both hold
+			// with maxGroupsPerDomain 1, and the limit is redundant otherwise.
+			for _, t := range topology {
+				if t.Key == c.Key {
+					allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the topology constraint"))
+				}
+			}
+		default:
+			if peerSeen {
+				allErrs = append(allErrs, field.Forbidden(idxPath.Child("groupSelector"), "at most one constraint may set groupSelector"))
+			}
+			peerSeen = true
 		}
-
-		// All children in one domain of a key and in different domains of it can't both hold
-		// with maxGroupsPerDomain 1, and the limit is redundant otherwise.
-		if scopeAllowed && scope == scheduling.TopologyConstraintScopeChildren && selfKey != "" && c.Key == selfKey {
-			allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the Self constraint"))
-		}
-
-		limitsGroups := scopeAllowed && (scope == scheduling.TopologyConstraintScopeChildren || scope == scheduling.TopologyConstraintScopePeers)
-		switch {
-		case limitsGroups && c.MaxGroupsPerDomain == nil:
-			allErrs = append(allErrs, field.Required(idxPath.Child("maxGroupsPerDomain"), "required when scope is Children or Peers"))
-		case !limitsGroups && c.MaxGroupsPerDomain != nil:
-			allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxGroupsPerDomain"), "only valid with scope Children on a CompositePodGroup or with scope Peers"))
-		}
-
-		limitsPods := scopeAllowed && scope == scheduling.TopologyConstraintScopePods
-		switch {
-		case limitsPods && c.MaxPodsPerDomain == nil:
-			allErrs = append(allErrs, field.Required(idxPath.Child("maxPodsPerDomain"), "required when scope is Pods"))
-		case !limitsPods && c.MaxPodsPerDomain != nil:
-			allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "only valid with scope Pods on a PodGroup"))
-		}
-
-		selectsPeers := scope == scheduling.TopologyConstraintScopePeers
-		switch {
-		case selectsPeers && c.GroupSelector == nil:
-			allErrs = append(allErrs, field.Required(idxPath.Child("groupSelector"), "required when scope is Peers"))
-		case !selectsPeers && c.GroupSelector != nil:
-			allErrs = append(allErrs, field.Forbidden(idxPath.Child("groupSelector"), "only valid with scope Peers"))
-		case selectsPeers:
-			allErrs = append(allErrs, metav1validation.ValidateLabelSelector(c.GroupSelector, metav1validation.LabelSelectorValidationOptions{}, idxPath.Child("groupSelector"))...)
+		if c.GroupSelector != nil {
+			if c.MaxGroupsPerDomain == nil {
+				allErrs = append(allErrs, field.Forbidden(idxPath.Child("groupSelector"), "only valid together with maxGroupsPerDomain"))
+			} else {
+				allErrs = append(allErrs, metav1validation.ValidateLabelSelector(c.GroupSelector, metav1validation.LabelSelectorValidationOptions{}, idxPath.Child("groupSelector"))...)
+			}
 		}
 	}
 	return allErrs
@@ -399,7 +385,7 @@ func validateCompositePodGroupTemplate(cpgt *scheduling.CompositePodGroupTemplat
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if cpgt.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validateCompositePodGroupTopologyConstraints(cpgt.SchedulingConstraints.Topology, fldPath.Child("schedulingConstraints", "topology"))...)
+		allErrs = append(allErrs, validateCompositePodGroupSpreadingConstraints(cpgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "spreading"))...)
 	}
 
 	validateChild := func(childIsGang, childIsAll bool, childPath *field.Path) field.ErrorList {
@@ -471,7 +457,7 @@ func ValidateCompositePodGroup(compositePodGroup *scheduling.CompositePodGroup) 
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if compositePodGroup.Spec.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validateCompositePodGroupTopologyConstraints(compositePodGroup.Spec.SchedulingConstraints.Topology, field.NewPath("spec", "schedulingConstraints", "topology"))...)
+		allErrs = append(allErrs, validateCompositePodGroupSpreadingConstraints(compositePodGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "spreading"))...)
 	}
 	return allErrs
 }

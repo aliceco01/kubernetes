@@ -29,13 +29,16 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func childrenConstraint(key string) scheduling.TopologyConstraint {
-	return scheduling.TopologyConstraint{Key: key, Scope: ptr.To(scheduling.TopologyConstraintScopeChildren), MaxGroupsPerDomain: ptr.To[int32](1)}
+func childLimit(key string) scheduling.TopologySpreadingConstraint {
+	return scheduling.TopologySpreadingConstraint{Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
 }
 
-func withTopology(constraints ...scheduling.TopologyConstraint) *scheduling.CompositePodGroup {
+func withConstraints(topologyKey string, spreading ...scheduling.TopologySpreadingConstraint) *scheduling.CompositePodGroup {
 	result := cpg.DeepCopy()
-	result.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: constraints}
+	result.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{
+		Topology:  []scheduling.TopologyConstraint{{Key: topologyKey}},
+		Spreading: spreading,
+	}
 	return result
 }
 
@@ -49,21 +52,22 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 	}{
 		"gate on: kept on create": {
 			gate:     true,
-			obj:      withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
-			expected: withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
+			obj:      withConstraints("zone", childLimit("rack")),
+			expected: withConstraints("zone", childLimit("rack")),
 		},
-		"gate off: Children entry dropped as a whole on create, never turned into Self": {
-			obj:      withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
-			expected: withTopology(scheduling.TopologyConstraint{Key: "zone"}),
-		},
-		"gate off: explicit Self scope cleared on create": {
-			obj:      withTopology(scheduling.TopologyConstraint{Key: "zone", Scope: ptr.To(scheduling.TopologyConstraintScopeSelf)}),
-			expected: withTopology(scheduling.TopologyConstraint{Key: "zone"}),
+		"gate off: spreading dropped on create, topology kept": {
+			obj:      withConstraints("zone", childLimit("rack")),
+			expected: withConstraints("zone"),
 		},
 		"gate off: kept on update when already in use": {
-			old:      withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
-			obj:      withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
-			expected: withTopology(scheduling.TopologyConstraint{Key: "zone"}, childrenConstraint("rack")),
+			old:      withConstraints("zone", childLimit("rack")),
+			obj:      withConstraints("zone", childLimit("rack")),
+			expected: withConstraints("zone", childLimit("rack")),
+		},
+		"gate off: dropped on update when the old object did not use it": {
+			old:      withConstraints("zone"),
+			obj:      withConstraints("zone", childLimit("rack")),
+			expected: withConstraints("zone"),
 		},
 	}
 	for name, tc := range tests {

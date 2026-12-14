@@ -29,15 +29,17 @@ import (
 )
 
 func TestDropDisabledTopologyChildPlacementPodGroupTemplateFields(t *testing.T) {
-	zone := scheduling.TopologyConstraint{Key: "zone"}
-	zoneSelf := scheduling.TopologyConstraint{Key: "zone", Scope: ptr.To(scheduling.TopologyConstraintScopeSelf)}
-
-	// The workload has a top-level leaf template and one nested in a composite template.
-	workloadWith := func(c scheduling.TopologyConstraint) *scheduling.Workload {
+	podLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	// The workload has a top-level leaf template and one nested in a composite template,
+	// both with a topology constraint and the given spreading constraints.
+	workloadWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.Workload {
 		leaf := func(name string) scheduling.PodGroupTemplate {
 			return scheduling.PodGroupTemplate{
-				Name:                  name,
-				SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Topology: []scheduling.TopologyConstraint{c}},
+				Name: name,
+				SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
+					Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
+					Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+				},
 			}
 		}
 		return &scheduling.Workload{Spec: scheduling.WorkloadSpec{
@@ -55,19 +57,24 @@ func TestDropDisabledTopologyChildPlacementPodGroupTemplateFields(t *testing.T) 
 		obj      *scheduling.Workload
 		expected *scheduling.Workload
 	}{
-		"gate on: explicit Self scope kept on create": {
+		"gate on: kept on create": {
 			gate:     true,
-			obj:      workloadWith(zoneSelf),
-			expected: workloadWith(zoneSelf),
+			obj:      workloadWith(podLimit),
+			expected: workloadWith(podLimit),
 		},
-		"gate off: explicit Self scope cleared on create, key kept": {
-			obj:      workloadWith(zoneSelf),
-			expected: workloadWith(zone),
+		"gate off: spreading dropped on create, topology kept": {
+			obj:      workloadWith(podLimit),
+			expected: workloadWith(),
 		},
 		"gate off: kept on update when already in use": {
-			old:      workloadWith(zoneSelf),
-			obj:      workloadWith(zoneSelf),
-			expected: workloadWith(zoneSelf),
+			old:      workloadWith(podLimit),
+			obj:      workloadWith(podLimit),
+			expected: workloadWith(podLimit),
+		},
+		"gate off: dropped on update when the old template did not use it": {
+			old:      workloadWith(),
+			obj:      workloadWith(podLimit),
+			expected: workloadWith(),
 		},
 	}
 	for name, tc := range tests {

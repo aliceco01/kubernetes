@@ -18,7 +18,6 @@ package podgroup
 
 import (
 	"context"
-	"fmt"
 
 	"sigs.k8s.io/structured-merge-diff/v7/fieldpath"
 
@@ -90,39 +89,7 @@ func (*podGroupStrategy) DeclarativeValidationConfig(ctx context.Context, obj, o
 }
 
 func (*podGroupStrategy) WarningsOnCreate(ctx context.Context, obj runtime.Object) []string {
-	podGroup := obj.(*scheduling.PodGroup)
-	if podGroup.Spec.SchedulingConstraints == nil {
-		return nil
-	}
-	return topologyScopeWarnings(podGroup.Spec.SchedulingConstraints.Topology, field.NewPath("spec", "schedulingConstraints", "topology"))
-}
-
-// olderSchedulerScopeWarning returns how a kube-scheduler that does not know the scope
-// field reads a constraint with the given scope, or "" when it reads it the same way.
-func olderSchedulerScopeWarning(scope *scheduling.TopologyConstraintScope) string {
-	if scope == nil {
-		return ""
-	}
-	switch *scope {
-	case scheduling.TopologyConstraintScopeChildren:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`
-	case scheduling.TopologyConstraintScopePods:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Pods" as co-location of all pods of the group in one domain`
-	case scheduling.TopologyConstraintScopePeers:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Peers" as co-location only and do not limit the groups in the domain`
-	}
-	return ""
-}
-
-// topologyScopeWarnings returns the warnings for the constraints under fldPath.
-func topologyScopeWarnings(constraints []scheduling.TopologyConstraint, fldPath *field.Path) []string {
-	var warnings []string
-	for i, c := range constraints {
-		if w := olderSchedulerScopeWarning(c.Scope); w != "" {
-			warnings = append(warnings, fmt.Sprintf("%s: %s", fldPath.Index(i).Child("scope"), w))
-		}
-	}
-	return warnings
+	return nil
 }
 
 func (*podGroupStrategy) Canonicalize(obj runtime.Object) {}
@@ -216,42 +183,20 @@ func dropDisabledPodGroupSpecFields(podGroupSpec, oldPodGroupSpec *scheduling.Po
 	dropDisabledParentCompositePodGroupNameField(podGroupSpec, oldPodGroupSpec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes the scope and maxGroupsPerDomain of topology
-// constraints when the TopologyChildPlacement feature gate is disabled and the old PodGroup
-// did not use them. An entry with scope Children is removed as a whole, so that it does not
-// turn into a constraint on the group itself.
+// dropDisabledTopologyChildPlacementFields removes the spreading constraints of the PodGroup when the
+// TopologyChildPlacement feature gate is disabled and the old object did not use them.
 func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldPodGroupSpec) {
-		// No need to drop anything.
 		return
 	}
-	if podGroupSpec.SchedulingConstraints == nil {
+	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
 		return
 	}
-	kept := podGroupSpec.SchedulingConstraints.Topology[:0]
-	for _, c := range podGroupSpec.SchedulingConstraints.Topology {
-		if c.Scope != nil && *c.Scope != scheduling.TopologyConstraintScopeSelf {
-			continue
-		}
-		c.Scope = nil
-		c.MaxGroupsPerDomain = nil
-		c.MaxPodsPerDomain = nil
-		c.GroupSelector = nil
-		kept = append(kept, c)
-	}
-	podGroupSpec.SchedulingConstraints.Topology = kept
+	podGroupSpec.SchedulingConstraints.Spreading = nil
 }
 
 func topologyChildPlacementInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
-	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
-		return false
-	}
-	for _, c := range podGroupSpec.SchedulingConstraints.Topology {
-		if c.Scope != nil || c.MaxGroupsPerDomain != nil || c.MaxPodsPerDomain != nil || c.GroupSelector != nil {
-			return true
-		}
-	}
-	return false
+	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.Spreading) > 0
 }
 
 func dropDisabledPodGroupStatusFields(newPodGroup, oldPodGroup *scheduling.PodGroup) {

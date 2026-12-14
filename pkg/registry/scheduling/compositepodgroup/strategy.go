@@ -18,7 +18,6 @@ package compositepodgroup
 
 import (
 	"context"
-	"fmt"
 
 	"sigs.k8s.io/structured-merge-diff/v7/fieldpath"
 
@@ -83,45 +82,7 @@ func (*compositePodGroupStrategy) DeclarativeValidationConfig(ctx context.Contex
 }
 
 func (*compositePodGroupStrategy) WarningsOnCreate(ctx context.Context, obj runtime.Object) []string {
-	cpg := obj.(*scheduling.CompositePodGroup)
-	return childPlacementWarnings(cpg.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints"))
-}
-
-// childPlacementWarnings warns about constraints with a scope other than Self, which a
-// kube-scheduler that does not know the scope field reads as constraints on the group itself.
-func childPlacementWarnings(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) []string {
-	if constraints == nil {
-		return nil
-	}
-	return topologyScopeWarnings(constraints.Topology, fldPath.Child("topology"))
-}
-
-// olderSchedulerScopeWarning returns how a kube-scheduler that does not know the scope
-// field reads a constraint with the given scope, or "" when it reads it the same way.
-func olderSchedulerScopeWarning(scope *scheduling.TopologyConstraintScope) string {
-	if scope == nil {
-		return ""
-	}
-	switch *scope {
-	case scheduling.TopologyConstraintScopeChildren:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Children" as co-location of all children in one domain`
-	case scheduling.TopologyConstraintScopePods:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Pods" as co-location of all pods of the group in one domain`
-	case scheduling.TopologyConstraintScopePeers:
-		return `kube-scheduler versions older than v1.39 read a constraint with scope "Peers" as co-location only and do not limit the groups in the domain`
-	}
-	return ""
-}
-
-// topologyScopeWarnings returns the warnings for the constraints under fldPath.
-func topologyScopeWarnings(constraints []scheduling.TopologyConstraint, fldPath *field.Path) []string {
-	var warnings []string
-	for i, c := range constraints {
-		if w := olderSchedulerScopeWarning(c.Scope); w != "" {
-			warnings = append(warnings, fmt.Sprintf("%s: %s", fldPath.Index(i).Child("scope"), w))
-		}
-	}
-	return warnings
+	return nil
 }
 
 func (*compositePodGroupStrategy) Canonicalize(obj runtime.Object) {}
@@ -137,41 +98,20 @@ func (*compositePodGroupStrategy) PrepareForUpdate(ctx context.Context, obj, old
 	dropDisabledTopologyChildPlacementFields(&newCPG.Spec, &oldCPG.Spec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes child placement settings when the
+// dropDisabledTopologyChildPlacementFields removes the spreading constraints of the CompositePodGroup when the
 // TopologyChildPlacement feature gate is disabled and the old object did not use them.
-// A Children constraint is removed as a whole: clearing only scope would turn it into a
-// Self constraint and co-locate all children in one domain, the opposite of what was asked.
 func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldSpec) {
 		return
 	}
-	if spec.SchedulingConstraints == nil {
+	if spec == nil || spec.SchedulingConstraints == nil {
 		return
 	}
-	kept := spec.SchedulingConstraints.Topology[:0]
-	for _, c := range spec.SchedulingConstraints.Topology {
-		if c.Scope != nil && *c.Scope != scheduling.TopologyConstraintScopeSelf {
-			continue
-		}
-		c.Scope = nil
-		c.MaxGroupsPerDomain = nil
-		c.MaxPodsPerDomain = nil
-		c.GroupSelector = nil
-		kept = append(kept, c)
-	}
-	spec.SchedulingConstraints.Topology = kept
+	spec.SchedulingConstraints.Spreading = nil
 }
 
 func topologyChildPlacementInUse(spec *scheduling.CompositePodGroupSpec) bool {
-	if spec == nil || spec.SchedulingConstraints == nil {
-		return false
-	}
-	for _, c := range spec.SchedulingConstraints.Topology {
-		if c.Scope != nil || c.MaxGroupsPerDomain != nil || c.MaxPodsPerDomain != nil || c.GroupSelector != nil {
-			return true
-		}
-	}
-	return false
+	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.Spreading) > 0
 }
 
 func (*compositePodGroupStrategy) ValidateUpdate(ctx context.Context, obj, old runtime.Object) field.ErrorList {

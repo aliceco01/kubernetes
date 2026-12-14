@@ -29,15 +29,17 @@ import (
 )
 
 func TestDropDisabledTopologyChildPlacementTemplateFields(t *testing.T) {
-	children := scheduling.TopologyConstraint{Key: "rack", Scope: ptr.To(scheduling.TopologyConstraintScopeChildren), MaxGroupsPerDomain: ptr.To[int32](1)}
-	zone := scheduling.TopologyConstraint{Key: "zone"}
-
-	// The workload has a root template and a nested one, both with the given constraints.
-	workloadWith := func(constraints ...scheduling.TopologyConstraint) *scheduling.Workload {
+	childLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+	// The workload has a root template and a nested one, both with a topology constraint
+	// and the given spreading constraints.
+	workloadWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.Workload {
 		template := func(name string) scheduling.CompositePodGroupTemplate {
 			return scheduling.CompositePodGroupTemplate{
-				Name:                  name,
-				SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{Topology: append([]scheduling.TopologyConstraint(nil), constraints...)},
+				Name: name,
+				SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{
+					Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
+					Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+				},
 			}
 		}
 		root := template("root")
@@ -53,26 +55,22 @@ func TestDropDisabledTopologyChildPlacementTemplateFields(t *testing.T) {
 	}{
 		"gate on: kept on create": {
 			gate:     true,
-			obj:      workloadWith(zone, children),
-			expected: workloadWith(zone, children),
+			obj:      workloadWith(childLimit),
+			expected: workloadWith(childLimit),
 		},
-		"gate off: Children entry dropped as a whole on create, at every level": {
-			obj:      workloadWith(zone, children),
-			expected: workloadWith(zone),
-		},
-		"gate off: explicit Self scope cleared on create": {
-			obj:      workloadWith(scheduling.TopologyConstraint{Key: "zone", Scope: ptr.To(scheduling.TopologyConstraintScopeSelf)}),
-			expected: workloadWith(zone),
+		"gate off: spreading dropped on create at every level, topology kept": {
+			obj:      workloadWith(childLimit),
+			expected: workloadWith(),
 		},
 		"gate off: kept on update when already in use": {
-			old:      workloadWith(zone, children),
-			obj:      workloadWith(zone, children),
-			expected: workloadWith(zone, children),
+			old:      workloadWith(childLimit),
+			obj:      workloadWith(childLimit),
+			expected: workloadWith(childLimit),
 		},
 		"gate off: dropped on update when the old template did not use it": {
-			old:      workloadWith(zone),
-			obj:      workloadWith(zone, children),
-			expected: workloadWith(zone),
+			old:      workloadWith(),
+			obj:      workloadWith(childLimit),
+			expected: workloadWith(),
 		},
 	}
 	for name, tc := range tests {
