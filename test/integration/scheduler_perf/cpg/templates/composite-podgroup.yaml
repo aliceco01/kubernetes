@@ -25,13 +25,13 @@ spec:
     - key: {{ .childTopologyKey }}
   {{- else if and (eq .Level 1) (or .topologyKey .childrenTopologyKey) }}
   schedulingConstraints:
-    topology:
     {{- with .topologyKey }}
+    topology:
     - key: {{ . }}
     {{- end }}
     {{- with .childrenTopologyKey }}
+    spreading:
     - key: {{ . }}
-      scope: Children
       maxGroupsPerDomain: {{ or $.maxGroupsPerDomain 1 }}
     {{- end }}
   {{- end }}

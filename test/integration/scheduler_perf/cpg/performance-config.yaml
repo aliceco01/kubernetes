@@ -1080,7 +1080,7 @@
       OpportunisticBatching: false
 
 # 2LevelCompositePodGroupsExclusiveChildPlacement benchmarks a gang root CompositePodGroup whose children
-# each get their own rack through a scope: Children topology constraint (maxGroupsPerDomain: 1).
+# each get their own rack through a child limit (maxGroupsPerDomain: 1).
 # It uses the scheduler configuration under which pods can be signed, with and without batching.
 - name: 2LevelCompositePodGroupsExclusiveChildPlacement
   schedulerConfigPath: scheduler-config.yaml
@@ -1443,7 +1443,7 @@
       OpportunisticBatching: false
 
 # PodGroupPodsPerRackLimit schedules gang PodGroups without a parent whose pods each take a rack of their own,
-# through a scope: Pods constraint.
+# through a pod limit.
 - name: PodGroupPodsPerRackLimit
   schedulerConfigPath: scheduler-config.yaml
   featureGates:
@@ -1585,7 +1585,7 @@
       OpportunisticBatching: false
 
 # PodGroupsExclusiveRacks schedules gang PodGroups without a parent that each take a rack of their own,
-# through a scope: Peers constraint that selects the other groups by label.
+# through a peer limit that selects the other groups by label.
 - name: PodGroupsExclusiveRacks
   schedulerConfigPath: scheduler-config.yaml
   featureGates:

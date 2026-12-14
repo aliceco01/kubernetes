@@ -42,10 +42,9 @@ import (
 
 const testNamespace = "default"
 
-func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologyConstraint {
-	return schedulingv1beta1.TopologyConstraint{
+func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologySpreadingConstraint {
+	return schedulingv1beta1.TopologySpreadingConstraint{
 		Key:                key,
-		Scope:              ptr.To(schedulingv1beta1.TopologyConstraintScopeChildren),
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 	}
 }
@@ -54,22 +53,41 @@ func selfConstraint(key string) schedulingv1beta1.TopologyConstraint {
 	return schedulingv1beta1.TopologyConstraint{Key: key}
 }
 
-func compositeWithConstraints(name, parent string, constraints ...schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.CompositePodGroup {
+// splitConstraints sorts constraints into the topology and the spreading list by their type.
+func splitConstraints(constraints []any) ([]schedulingv1beta1.TopologyConstraint, []schedulingv1beta1.TopologySpreadingConstraint) {
+	var topology []schedulingv1beta1.TopologyConstraint
+	var spreading []schedulingv1beta1.TopologySpreadingConstraint
+	for _, c := range constraints {
+		switch c := c.(type) {
+		case schedulingv1beta1.TopologyConstraint:
+			topology = append(topology, c)
+		case schedulingv1beta1.TopologySpreadingConstraint:
+			spreading = append(spreading, c)
+		default:
+			panic(fmt.Sprintf("unexpected constraint type %T", c))
+		}
+	}
+	return topology, spreading
+}
+
+func compositeWithConstraints(name, parent string, constraints ...any) *schedulingv1beta1.CompositePodGroup {
 	w := st.MakeCompositePodGroup().Name(name).Namespace(testNamespace)
 	if parent != "" {
 		w = w.ParentCompositePodGroup(parent)
 	}
 	cpg := w.Obj()
 	if len(constraints) > 0 {
-		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: constraints}
+		topology, spreading := splitConstraints(constraints)
+		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
 	}
 	return cpg
 }
 
-func childPodGroup(name, parent string, constraints ...schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.PodGroup {
+func childPodGroup(name, parent string, constraints ...any) *schedulingv1beta1.PodGroup {
 	pg := st.MakePodGroup().Name(name).Namespace(testNamespace).ParentCompositePodGroup(parent).Obj()
 	if len(constraints) > 0 {
-		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: constraints}
+		topology, spreading := splitConstraints(constraints)
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
 	}
 	return pg
 }
@@ -90,7 +108,7 @@ type placedPod struct {
 	node     string
 }
 
-func TestGeneratePlacementsChildScope(t *testing.T) {
+func TestGeneratePlacementsChildLimit(t *testing.T) {
 	tests := map[string]struct {
 		// target is the group placements are generated for. It must be one of podGroups or compositePodGroups.
 		target             string
@@ -130,14 +148,14 @@ func TestGeneratePlacementsChildScope(t *testing.T) {
 			placedPods:         []placedPod{{"pg1", "n1"}, {"pg2", "n2"}},
 			wantPlacementNodes: map[string][]string{"b2": {"n3", "n4", "n5"}},
 		},
-		"child Self on a finer key: placements per rack inside open blocks": {
+		"co-located child on a finer key: placements per rack inside open blocks": {
 			target:             "pg2",
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("block", 1))},
 			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent"), childPodGroup("pg2", "parent", selfConstraint("rack"))},
 			placedPods:         []placedPod{{"pg1", "n2"}},
 			wantPlacementNodes: map[string][]string{"b2:r3": {"n3"}, "b2:r4": {"n4"}},
 		},
-		"child Self on the same key: one placement per open rack": {
+		"co-located child on the same key: one placement per open rack": {
 			target:             "pg2",
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
 			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent"), childPodGroup("pg2", "parent", selfConstraint("rack"))},
@@ -169,19 +187,19 @@ func TestGeneratePlacementsChildScope(t *testing.T) {
 			placedPods:         []placedPod{{"leaf1", "n1"}, {"leaf2", "n2"}},
 			wantPlacementNodes: map[string][]string{"b2": {"n3", "n4", "n5"}},
 		},
-		"parent with only a Children constraint does not constrain itself": {
+		"parent with only a child limit does not constrain itself": {
 			target:             "parent",
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
 			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
 			wantPlacementNodes: map[string][]string{initialChildTestPlacement: {"n1", "n2", "n3", "n4", "n5"}},
 		},
-		"parent with Self and Children constraints co-locates itself on the Self key": {
+		"parent with a topology constraint and a child limit co-locates itself on the topology key": {
 			target:             "parent",
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", selfConstraint("block"), childrenConstraint("rack", 1))},
 			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
 			wantPlacementNodes: map[string][]string{"b1": {"n1", "n2"}, "b2": {"n3", "n4", "n5"}},
 		},
-		"gate disabled: stored Children constraint is ignored": {
+		"gate disabled: stored child limit is ignored": {
 			target:             "pg2",
 			disableGate:        true,
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},

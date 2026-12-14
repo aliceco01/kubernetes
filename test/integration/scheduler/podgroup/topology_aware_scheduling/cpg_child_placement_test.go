@@ -37,9 +37,8 @@ func withChildrenConstraint(cpg *schedulingv1beta1.CompositePodGroup, key string
 	if cpg.Spec.SchedulingConstraints == nil {
 		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{}
 	}
-	cpg.Spec.SchedulingConstraints.Topology = append(cpg.Spec.SchedulingConstraints.Topology, schedulingv1beta1.TopologyConstraint{
+	cpg.Spec.SchedulingConstraints.Spreading = append(cpg.Spec.SchedulingConstraints.Spreading, schedulingv1beta1.TopologySpreadingConstraint{
 		Key:                key,
-		Scope:              ptr.To(schedulingv1beta1.TopologyConstraintScopeChildren),
 		MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
 	})
 	return cpg
@@ -112,7 +111,7 @@ func TestCPGTopologyChildPlacement(t *testing.T) {
 		{
 			gateEnabled: false,
 			scenario: scenario{
-				name: "gate disabled: the Children constraint is dropped on create and children share racks",
+				name: "gate disabled: the child limit is dropped on create and children share racks",
 				steps: []stepsframework.Step{
 					{
 						Name: "Create 2 racks with 4 CPU each",
@@ -122,7 +121,7 @@ func TestCPGTopologyChildPlacement(t *testing.T) {
 						},
 					},
 					{
-						Name:                    "Create the root CompositePodGroup with a Children constraint",
+						Name:                    "Create the root CompositePodGroup with a child limit",
 						CreateCompositePodGroup: withChildrenConstraint(makeGangCompositePodGroup("cpg-root", "", "", 3), "rack", 1),
 					},
 					{Name: "Create pg1", CreatePodGroup: makeGangPodGroupWithParent("pg1", "cpg-root", "", 2)},

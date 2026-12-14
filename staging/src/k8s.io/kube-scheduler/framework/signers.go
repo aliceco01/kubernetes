@@ -43,7 +43,7 @@ const (
 	TolerationsSignerName      = "v1.Pod.Spec.Tolerations"
 	VolumesSignerName          = "v1.Pod.Spec.Volumes.NonSyntheticSources()"
 	FeaturesSignerName         = "v1.Pod.Spec.RequiredFeatures()"
-	PodsConstraintSignerName   = "v1beta1.PodGroup.Spec.SchedulingConstraints.Topology.Pods"
+	PodsConstraintSignerName   = "v1beta1.PodGroup.Spec.SchedulingConstraints.Spreading"
 )
 
 // Common signers. These are either generic or shared across plugins.

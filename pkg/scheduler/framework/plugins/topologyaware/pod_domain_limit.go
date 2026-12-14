@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	// podDomainLimitStateKey is the key in CycleState of the pre-computed data for a scope: Pods constraint.
+	// podDomainLimitStateKey is the key in CycleState of the pre-computed data for a pod limit.
 	podDomainLimitStateKey = "PreFilter" + Name
 
 	// ErrReasonNoDomain is used when a node has no label for the key of the constraint.
@@ -63,21 +63,21 @@ func (s *podDomainLimitState) inGroup(pod *v1.Pod) bool {
 		pod.Spec.SchedulingGroup.PodGroupName != nil && *pod.Spec.SchedulingGroup.PodGroupName == s.podGroupName
 }
 
-// podsConstraint returns the scope: Pods constraint of the pod group, if any.
-func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyConstraint {
+// podsConstraint returns the pod limit of the pod group, if any.
+func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologySpreadingConstraint {
 	if pg.Spec.SchedulingConstraints == nil {
 		return nil
 	}
-	for i := range pg.Spec.SchedulingConstraints.Topology {
-		c := &pg.Spec.SchedulingConstraints.Topology[i]
-		if c.Scope != nil && *c.Scope == schedulingv1beta1.TopologyConstraintScopePods && c.MaxPodsPerDomain != nil {
+	for i := range pg.Spec.SchedulingConstraints.Spreading {
+		c := &pg.Spec.SchedulingConstraints.Spreading[i]
+		if c.MaxPodsPerDomain != nil {
 			return c
 		}
 	}
 	return nil
 }
 
-// podsConstraintSignature is the part of a pod signature that a scope: Pods constraint adds.
+// podsConstraintSignature is the part of a pod signature that a pod limit adds.
 type podsConstraintSignature struct {
 	Namespace        string
 	PodGroup         string
@@ -85,7 +85,7 @@ type podsConstraintSignature struct {
 	MaxPodsPerDomain int32
 }
 
-// SignPod adds the scope: Pods constraint of the pod's group to the signature, so that only
+// SignPod adds the pod limit of the pod's group to the signature, so that only
 // pods of the same group share a batch. Within a batch the pods of the group that are placed
 // can only fill domains, so the cached nodes include every feasible one, and Filter runs on
 // the hinted node with the current counts before the hint is used.
@@ -115,7 +115,7 @@ func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.Sign
 }
 
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain
-// when the group has a scope: Pods constraint.
+// when the group has a pod limit.
 func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, pod *v1.Pod, _ []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
 	if !pl.enableTopologyChildPlacement || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, fwk.NewStatus(fwk.Skip)

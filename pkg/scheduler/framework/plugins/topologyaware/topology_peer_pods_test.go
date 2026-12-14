@@ -40,32 +40,31 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1beta1.TopologyConstraint {
-	return schedulingv1beta1.TopologyConstraint{
+func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1beta1.TopologySpreadingConstraint {
+	return schedulingv1beta1.TopologySpreadingConstraint{
 		Key:                key,
-		Scope:              ptr.To(schedulingv1beta1.TopologyConstraintScopePeers),
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},
 	}
 }
 
-func podsConstraintFor(key string, maxPods int32) schedulingv1beta1.TopologyConstraint {
-	return schedulingv1beta1.TopologyConstraint{
+func podsConstraintFor(key string, maxPods int32) schedulingv1beta1.TopologySpreadingConstraint {
+	return schedulingv1beta1.TopologySpreadingConstraint{
 		Key:              key,
-		Scope:            ptr.To(schedulingv1beta1.TopologyConstraintScopePods),
 		MaxPodsPerDomain: ptr.To(maxPods),
 	}
 }
 
 // rootPodGroup returns a PodGroup without a parent. app is its "app" label, empty for none.
-func rootPodGroup(name, app string, constraints ...schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.PodGroup {
+func rootPodGroup(name, app string, constraints ...any) *schedulingv1beta1.PodGroup {
 	w := st.MakePodGroup().Name(name).Namespace(testNamespace)
 	if app != "" {
 		w = w.Label("app", app)
 	}
 	pg := w.Obj()
 	if len(constraints) > 0 {
-		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: constraints}
+		topology, spreading := splitConstraints(constraints)
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
 	}
 	return pg
 }
@@ -75,7 +74,7 @@ func labeled[T metav1.Object](obj T, app string) T {
 	return obj
 }
 
-func TestGeneratePlacementsPeersScope(t *testing.T) {
+func TestGeneratePlacementsPeerLimit(t *testing.T) {
 	all := []string{"n1", "n2", "n3", "n4", "n5"}
 	tests := map[string]struct {
 		target             string
@@ -116,7 +115,7 @@ func TestGeneratePlacementsPeersScope(t *testing.T) {
 			placedPods:         []placedPod{{"b", "n1"}, {"c", "n2"}},
 			wantPlacementNodes: map[string][]string{"b2": {"n3", "n4", "n5"}},
 		},
-		"Self on a finer key: placements per rack inside open blocks": {
+		"co-located on a finer key: placements per rack inside open blocks": {
 			target:             "a",
 			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", selfConstraint("rack"), peersConstraintFor("block", 1, "x")), rootPodGroup("b", "x")},
 			placedPods:         []placedPod{{"b", "n2"}},
@@ -188,7 +187,7 @@ func TestGeneratePlacementsPeersScope(t *testing.T) {
 			placedPods:         []placedPod{{"leaf2", "n1"}},
 			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
 		},
-		"gate disabled: stored Peers constraints are ignored": {
+		"gate disabled: stored peer limits are ignored": {
 			target:             "a",
 			disableGate:        true,
 			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "x", peersConstraintFor("rack", 1, "x")), rootPodGroup("b", "x", peersConstraintFor("rack", 1, "x"))},
@@ -315,7 +314,7 @@ func TestPodDomainLimit(t *testing.T) {
 			podGroup:   "a",
 			wantCodes:  map[string]fwk.Code{"n1": fwk.Success, "n2": fwk.Success, "n3": fwk.Success, "n4": fwk.Success, "n5": fwk.UnschedulableAndUnresolvable},
 		},
-		"group without a Pods constraint is skipped": {
+		"group without a pod limit is skipped": {
 			podGroups: []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", selfConstraint("rack"))},
 			podGroup:  "a",
 			wantSkip:  true,
@@ -324,7 +323,7 @@ func TestPodDomainLimit(t *testing.T) {
 			podGroups: []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", podsConstraintFor("rack", 1))},
 			wantSkip:  true,
 		},
-		"gate disabled: a stored Pods constraint is ignored": {
+		"gate disabled: a stored pod limit is ignored": {
 			podGroups:   []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", podsConstraintFor("rack", 1))},
 			placedPods:  []placedPod{{"a", "n1"}},
 			disableGate: true,
@@ -461,14 +460,14 @@ func TestSignPod(t *testing.T) {
 		wantSignable bool
 		wantFragment *podsConstraintSignature
 	}{
-		"pod without a group":             {wantSignable: true},
-		"group without a Pods constraint": {podGroup: "plain", wantSignable: true},
-		"group with a Pods constraint": {podGroup: "limited", wantSignable: true,
+		"pod without a group":       {wantSignable: true},
+		"group without a pod limit": {podGroup: "plain", wantSignable: true},
+		"group with a pod limit": {podGroup: "limited", wantSignable: true,
 			wantFragment: &podsConstraintSignature{Namespace: testNamespace, PodGroup: "limited", Key: "rack", MaxPodsPerDomain: 1}},
-		"another group with the same constraint signs differently": {podGroup: "limited-2", wantSignable: true,
+		"another group with the same limit signs differently": {podGroup: "limited-2", wantSignable: true,
 			wantFragment: &podsConstraintSignature{Namespace: testNamespace, PodGroup: "limited-2", Key: "rack", MaxPodsPerDomain: 1}},
-		"group that is not in the cache":             {podGroup: "unknown"},
-		"gate disabled: Pods constraint is not read": {podGroup: "limited", disableGate: true, wantSignable: true},
+		"group that is not in the cache":       {podGroup: "unknown"},
+		"gate disabled: pod limit is not read": {podGroup: "limited", disableGate: true, wantSignable: true},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

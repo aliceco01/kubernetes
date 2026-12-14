@@ -17,15 +17,13 @@ spec:
   {{- end }}
   {{- if or .podsTopologyKey .peersTopologyKey }}
   schedulingConstraints:
-    topology:
+    spreading:
     {{- with .podsTopologyKey }}
     - key: {{ . }}
-      scope: Pods
       maxPodsPerDomain: {{ or $.maxPodsPerDomain 1 }}
     {{- end }}
     {{- with .peersTopologyKey }}
     - key: {{ . }}
-      scope: Peers
       maxGroupsPerDomain: 1
       groupSelector:
         matchLabels:

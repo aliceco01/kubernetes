@@ -26,26 +26,26 @@ import (
 	fwk "k8s.io/kube-scheduler/framework"
 )
 
-// peerGroup is a PodGroup or CompositePodGroup that can count against a scope: Peers constraint.
+// peerGroup is a PodGroup or CompositePodGroup that can count against a peer limit.
 type peerGroup struct {
-	key      fwk.EntityKey
-	labels   labels.Set
-	parent   *string
-	topology []schedulingv1beta1.TopologyConstraint
+	key       fwk.EntityKey
+	labels    labels.Set
+	parent    *string
+	spreading []schedulingv1beta1.TopologySpreadingConstraint
 }
 
-// peersConstraint returns the scope: Peers constraint among the given ones, if any.
-func peersConstraint(topology []schedulingv1beta1.TopologyConstraint) *schedulingv1beta1.TopologyConstraint {
-	for i := range topology {
-		c := &topology[i]
-		if c.Scope != nil && *c.Scope == schedulingv1beta1.TopologyConstraintScopePeers && c.MaxGroupsPerDomain != nil && c.GroupSelector != nil {
+// peersConstraint returns the peer limit among the given ones, if any.
+func peersConstraint(spreading []schedulingv1beta1.TopologySpreadingConstraint) *schedulingv1beta1.TopologySpreadingConstraint {
+	for i := range spreading {
+		c := &spreading[i]
+		if c.MaxGroupsPerDomain != nil && c.GroupSelector != nil {
 			return c
 		}
 	}
 	return nil
 }
 
-// peerIndex answers which groups of one namespace are selected by a Peers constraint
+// peerIndex answers which groups of one namespace are selected by a peer limit
 // and which domains they have pods in.
 type peerIndex struct {
 	lister  fwk.SharedLister
@@ -63,7 +63,7 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 	for _, pg := range lister.PodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.PodGroupKey(namespace, pg.Name), labels: pg.Labels, parent: pg.Spec.ParentCompositePodGroupName}
 		if pg.Spec.SchedulingConstraints != nil {
-			g.topology = pg.Spec.SchedulingConstraints.Topology
+			g.spreading = pg.Spec.SchedulingConstraints.Spreading
 		}
 		idx.groups = append(idx.groups, g)
 		idx.byKey[g.key] = g
@@ -71,7 +71,7 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 	for _, cpg := range lister.CompositePodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.CompositePodGroupKey(namespace, cpg.Name), labels: cpg.Labels, parent: cpg.Spec.ParentCompositePodGroupName}
 		if cpg.Spec.SchedulingConstraints != nil {
-			g.topology = cpg.Spec.SchedulingConstraints.Topology
+			g.spreading = cpg.Spec.SchedulingConstraints.Spreading
 		}
 		idx.groups = append(idx.groups, g)
 		idx.byKey[g.key] = g
@@ -128,7 +128,7 @@ func (idx *peerIndex) domainsOf(group fwk.EntityKey, topologyKey string) (sets.S
 	return domains, nil
 }
 
-// selected returns the groups the selector of owner's Peers constraint selects. A group is
+// selected returns the groups the selector of owner's peer limit selects. A group is
 // left out when it shares a branch with owner, or when one of its ancestors is selected too,
 // so that one tree counts once.
 func (idx *peerIndex) selected(owner fwk.EntityKey, selector labels.Selector) []*peerGroup {
@@ -157,7 +157,7 @@ func (idx *peerIndex) selected(owner fwk.EntityKey, selector labels.Selector) []
 	return result
 }
 
-// getPeerConstraints evaluates scope: Peers constraints for the group.
+// getPeerConstraints evaluates peer limits for the group.
 // The first result is the group's own constraint with the number of selected groups in each
 // domain, or nil. The second holds, per topology key, the domains the group must stay out of
 // because a group that selects it is there and that group's limit is reached.
@@ -170,7 +170,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 	}
 
 	var own *childPlacementConstraint
-	if c := peersConstraint(self.topology); c != nil {
+	if c := peersConstraint(self.spreading); c != nil {
 		selector, err := metav1.LabelSelectorAsSelector(c.GroupSelector)
 		if err != nil {
 			return nil, nil, fmt.Errorf("parsing groupSelector of %s: %w", self.key, err)
@@ -193,7 +193,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 
 	var blocked map[string]sets.Set[string]
 	for _, g := range idx.groups {
-		c := peersConstraint(g.topology)
+		c := peersConstraint(g.spreading)
 		if c == nil || idx.sameBranch(self.key, g.key) {
 			continue
 		}

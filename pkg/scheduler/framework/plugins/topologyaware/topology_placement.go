@@ -94,7 +94,7 @@ func (pl *TopologyPlacement) isSchedulableAfterAssignedPodDeleted(logger klog.Lo
 	return fwk.Queue, nil
 }
 
-// childPlacementConstraint is the scope: Children constraint of a group's parent,
+// childPlacementConstraint is the child limit of a group's parent,
 // together with how many siblings of the group already occupy each domain.
 type childPlacementConstraint struct {
 	key                string
@@ -107,7 +107,7 @@ func (c *childPlacementConstraint) full(domain string) bool {
 }
 
 // GeneratePlacements generates placements for a pod group based on the topology constraints in the pod group spec,
-// and on the scope: Children constraint of its parent CompositePodGroup if there is one.
+// and on the child limit of its parent CompositePodGroup if there is one.
 // It uses the parent placement to find the nodes that are available for placement.
 func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.PodGroupCycleState, podGroup fwk.PodGroupInfo, parentPlacement *fwk.Placement) (*fwk.GeneratePlacementsResult, *fwk.Status) {
 	selfKey, hasSelf := pl.getTopologyKey(podGroup)
@@ -295,7 +295,7 @@ func (pl *TopologyPlacement) getScheduledPodsTopologyDomain(topologyKey string, 
 	return topologyDomain, nil
 }
 
-// getTopologyKey returns the key of the group's own (scope: Self) topology constraint if there's any specified.
+// getTopologyKey returns the key of the group's own topology constraint if there's any specified.
 func (pl *TopologyPlacement) getTopologyKey(pgi fwk.PodGroupInfo) (string, bool) {
 	var constraints []schedulingv1beta1.TopologyConstraint
 	if pg := pgi.GetPodGroup(); pg != nil {
@@ -307,22 +307,18 @@ func (pl *TopologyPlacement) getTopologyKey(pgi fwk.PodGroupInfo) (string, bool)
 			constraints = cpg.Spec.SchedulingConstraints.Topology
 		}
 	}
-	for _, c := range constraints {
-		// Only a Self constraint places the group itself in one domain of its key.
-		// That holds when the feature gate is off and another scope was stored earlier too.
-		if c.Scope != nil && *c.Scope != schedulingv1beta1.TopologyConstraintScopeSelf {
-			continue
-		}
-		return c.Key, true
+	if len(constraints) > 0 {
+		return constraints[0].Key, true
 	}
 	return "", false
 }
 
-func isChildrenScope(c schedulingv1beta1.TopologyConstraint) bool {
-	return c.Scope != nil && *c.Scope == schedulingv1beta1.TopologyConstraintScopeChildren
+// isChildLimit reports whether c limits the direct children of a CompositePodGroup.
+func isChildLimit(c schedulingv1beta1.TopologySpreadingConstraint) bool {
+	return c.MaxGroupsPerDomain != nil && c.GroupSelector == nil
 }
 
-// getChildPlacementConstraint returns the scope: Children constraint of the group's parent, if any,
+// getChildPlacementConstraint returns the child limit of the group's parent, if any,
 // with the number of siblings that have scheduled or assumed pods in each domain of its key.
 // Siblings assumed earlier in the same scheduling cycle are visible because AssumePod updates
 // the pod group states of the snapshot.
@@ -347,8 +343,8 @@ func (pl *TopologyPlacement) getChildPlacementConstraint(pgi fwk.PodGroupInfo) (
 	}
 
 	var constraint *childPlacementConstraint
-	for _, c := range parent.Spec.SchedulingConstraints.Topology {
-		if isChildrenScope(c) && c.MaxGroupsPerDomain != nil {
+	for _, c := range parent.Spec.SchedulingConstraints.Spreading {
+		if isChildLimit(c) {
 			constraint = &childPlacementConstraint{
 				key:                c.Key,
 				maxGroupsPerDomain: int(*c.MaxGroupsPerDomain),
@@ -427,7 +423,7 @@ func (pl *TopologyPlacement) getScheduledPods(podGroup fwk.PodGroupInfo) ([]*v1.
 }
 
 // getOccupyingPods returns the scheduled and assumed pods that make the group hold a domain of
-// its parent's Children constraint: its own, and those of descendants whose API object was deleted.
+// its parent's child limit: its own, and those of descendants whose API object was deleted.
 // It uses the same traversal as the sibling count in getChildPlacementConstraint.
 func (pl *TopologyPlacement) getOccupyingPods(podGroup fwk.PodGroupInfo) ([]*v1.Pod, error) {
 	podGroupStates, err := leafPodGroupStates(pl.handle.SnapshotSharedLister(), podGroup.GetKey())
