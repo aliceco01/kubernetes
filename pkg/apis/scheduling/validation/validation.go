@@ -84,7 +84,7 @@ func ValidatePodGroup(podGroup *scheduling.PodGroup) field.ErrorList {
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if podGroup.Spec.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validatePodGroupSpreadingConstraints(podGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "spreading"))...)
+		allErrs = append(allErrs, validatePodGroupDistributionConstraints(podGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "distribution"))...)
 	}
 	return allErrs
 }
@@ -294,28 +294,28 @@ func validatePodGroupTemplate(pgt *scheduling.PodGroupTemplate, fldPath *field.P
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if pgt.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validatePodGroupSpreadingConstraints(pgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "spreading"))...)
+		allErrs = append(allErrs, validatePodGroupDistributionConstraints(pgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "distribution"))...)
 	}
 	return allErrs
 }
 
-// validatePodGroupSpreadingConstraints validates the spreading constraints of a PodGroup.
-// TopologySpreadingConstraint is shared with CompositePodGroup, so declarative tags on the
+// validatePodGroupDistributionConstraints validates the distribution constraints of a PodGroup.
+// TopologyDistributionConstraint is shared with CompositePodGroup, so declarative tags on the
 // type cannot express which forms each kind accepts.
-func validatePodGroupSpreadingConstraints(constraints *scheduling.PodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
-	return validateSpreadingConstraints(constraints.Spreading, nil, fldPath, false)
+func validatePodGroupDistributionConstraints(constraints *scheduling.PodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
+	return validateDistributionConstraints(constraints.Distribution, nil, fldPath, false)
 }
 
-// validateCompositePodGroupSpreadingConstraints validates the spreading constraints of a CompositePodGroup.
-func validateCompositePodGroupSpreadingConstraints(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
-	return validateSpreadingConstraints(constraints.Spreading, constraints.Topology, fldPath, true)
+// validateCompositePodGroupDistributionConstraints validates the distribution constraints of a CompositePodGroup.
+func validateCompositePodGroupDistributionConstraints(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
+	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, true)
 }
 
-// validateSpreadingConstraints requires exactly one limit per constraint and allows at most
+// validateDistributionConstraints requires exactly one limit per constraint and allows at most
 // one constraint of each form. A child limit (maxGroupsPerDomain without groupSelector) is
 // only valid on a CompositePodGroup and not on the key of a topology constraint. A pod limit
 // (maxPodsPerDomain) is only valid on a PodGroup.
-func validateSpreadingConstraints(constraints []scheduling.TopologySpreadingConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
+func validateDistributionConstraints(constraints []scheduling.TopologyDistributionConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
 	var allErrs field.ErrorList
 	var childSeen, podSeen, peerSeen bool
 	for i, c := range constraints {
@@ -385,7 +385,7 @@ func validateCompositePodGroupTemplate(cpgt *scheduling.CompositePodGroupTemplat
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if cpgt.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validateCompositePodGroupSpreadingConstraints(cpgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "spreading"))...)
+		allErrs = append(allErrs, validateCompositePodGroupDistributionConstraints(cpgt.SchedulingConstraints, fldPath.Child("schedulingConstraints", "distribution"))...)
 	}
 
 	validateChild := func(childIsGang, childIsAll bool, childPath *field.Path) field.ErrorList {
@@ -457,7 +457,7 @@ func ValidateCompositePodGroup(compositePodGroup *scheduling.CompositePodGroup) 
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec", "disruptionMode"), field.OmitValueType{}, nonGangDisruptionModeAllErrorMsg))
 	}
 	if compositePodGroup.Spec.SchedulingConstraints != nil {
-		allErrs = append(allErrs, validateCompositePodGroupSpreadingConstraints(compositePodGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "spreading"))...)
+		allErrs = append(allErrs, validateCompositePodGroupDistributionConstraints(compositePodGroup.Spec.SchedulingConstraints, field.NewPath("spec", "schedulingConstraints", "distribution"))...)
 	}
 	return allErrs
 }

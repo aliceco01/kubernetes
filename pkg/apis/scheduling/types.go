@@ -712,14 +712,14 @@ type PodGroupSchedulingConstraints struct {
 	// +listType=atomic
 	Topology []TopologyConstraint
 
-	// Spreading limits how many groups or pods are placed in the same topology domain.
+	// Distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a pod limit and a peer limit.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
 	// +featureGate=TopologyChildPlacement
 	// +optional
 	// +listType=atomic
-	Spreading []TopologySpreadingConstraint
+	Distribution []TopologyDistributionConstraint
 }
 
 // TopologyConstraint defines a topology constraint for a PodGroup.
@@ -735,9 +735,9 @@ type TopologyConstraint struct {
 	Key string
 }
 
-// TopologySpreadingConstraint limits how many groups or pods are placed in the
+// TopologyDistributionConstraint limits how many groups or pods are placed in the
 // same domain of a node label. Exactly one of MaxGroupsPerDomain and MaxPodsPerDomain must be set.
-type TopologySpreadingConstraint struct {
+type TopologyDistributionConstraint struct {
 	// Key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
 	// so the pods the constraint applies to cannot be scheduled onto them.
@@ -1005,14 +1005,14 @@ type CompositePodGroupSchedulingConstraints struct {
 	// +listType=atomic
 	Topology []TopologyConstraint
 
-	// Spreading limits how many groups or pods are placed in the same topology domain.
+	// Distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a child limit and a peer limit.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
 	// +featureGate=TopologyChildPlacement
 	// +optional
 	// +listType=atomic
-	Spreading []TopologySpreadingConstraint
+	Distribution []TopologyDistributionConstraint
 }
 
 // Well-known condition types for CompositePodGroups.

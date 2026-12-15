@@ -24,104 +24,104 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func childLimit(key string, maxGroups int32) scheduling.TopologySpreadingConstraint {
-	return scheduling.TopologySpreadingConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
+func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
+	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
 func TestValidateTopologyChildPlacement(t *testing.T) {
-	path := field.NewPath("spec", "schedulingConstraints", "spreading")
+	path := field.NewPath("spec", "schedulingConstraints", "distribution")
 	zone := []scheduling.TopologyConstraint{{Key: "zone"}}
 
 	cpgTests := map[string]struct {
-		topology  []scheduling.TopologyConstraint
-		spreading []scheduling.TopologySpreadingConstraint
-		want      field.ErrorList
+		topology     []scheduling.TopologyConstraint
+		distribution []scheduling.TopologyDistributionConstraint
+		want         field.ErrorList
 	}{
 		"topology only": {
 			topology: zone,
 		},
 		"child limit": {
-			spreading: []scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
+			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 		},
 		"topology and child limit": {
-			topology:  zone,
-			spreading: []scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
+			topology:     zone,
+			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 		},
 		"topology and child limit on the same key": {
-			topology:  []scheduling.TopologyConstraint{{Key: "rack"}},
-			spreading: []scheduling.TopologySpreadingConstraint{childLimit("rack", 2)},
-			want:      field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
+			topology:     []scheduling.TopologyConstraint{{Key: "rack"}},
+			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 2)},
+			want:         field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
 		},
 		"neither limit set": {
-			spreading: []scheduling.TopologySpreadingConstraint{{Key: "rack"}},
-			want:      field.ErrorList{field.Required(path.Index(0), "")},
+			distribution: []scheduling.TopologyDistributionConstraint{{Key: "rack"}},
+			want:         field.ErrorList{field.Required(path.Index(0), "")},
 		},
 		"both limits set": {
-			spreading: []scheduling.TopologySpreadingConstraint{{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}},
-			want:      field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
+			distribution: []scheduling.TopologyDistributionConstraint{{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}},
+			want:         field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
 		},
 		"two child limits": {
-			spreading: []scheduling.TopologySpreadingConstraint{childLimit("block", 1), childLimit("rack", 1)},
-			want:      field.ErrorList{field.Forbidden(path.Index(1).Child("maxGroupsPerDomain"), "")},
+			distribution: []scheduling.TopologyDistributionConstraint{childLimit("block", 1), childLimit("rack", 1)},
+			want:         field.ErrorList{field.Forbidden(path.Index(1).Child("maxGroupsPerDomain"), "")},
 		},
 	}
 	for name, tc := range cpgTests {
 		t.Run("CompositePodGroup/"+name, func(t *testing.T) {
 			cpg := mkCompositePodGroup(func(cpg *scheduling.CompositePodGroup) {
-				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology, Spreading: tc.spreading}
+				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology, Distribution: tc.distribution}
 			})
 			matchErrors(t, ValidateCompositePodGroup(cpg), tc.want)
 		})
 	}
 
 	pgTests := map[string]struct {
-		spreading []scheduling.TopologySpreadingConstraint
-		want      field.ErrorList
+		distribution []scheduling.TopologyDistributionConstraint
+		want         field.ErrorList
 	}{
 		"topology only": {},
 		// A PodGroup has no children, so maxGroupsPerDomain needs a groupSelector.
 		"child limit is rejected": {
-			spreading: []scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
-			want:      field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
+			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
+			want:         field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
 		},
 	}
 	for name, tc := range pgTests {
 		t.Run("PodGroup/"+name, func(t *testing.T) {
 			pg := mkPodGroup(func(pg *scheduling.PodGroup) {
-				pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{Topology: zone, Spreading: tc.spreading}
+				pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{Topology: zone, Distribution: tc.distribution}
 			})
 			matchErrors(t, ValidatePodGroup(pg), tc.want)
 		})
 	}
 }
 
-func TestValidateWorkloadTemplateSpreading(t *testing.T) {
-	podLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+func TestValidateWorkloadTemplateDistribution(t *testing.T) {
+	podLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
 	// The workload has a top-level PodGroupTemplate and a CompositePodGroupTemplate with a
-	// nested PodGroupTemplate, each with the given spreading constraints.
-	workloadWith := func(pgt, cpgt, nested []scheduling.TopologySpreadingConstraint) *scheduling.Workload {
+	// nested PodGroupTemplate, each with the given distribution constraints.
+	workloadWith := func(pgt, cpgt, nested []scheduling.TopologyDistributionConstraint) *scheduling.Workload {
 		policy := scheduling.PodGroupSchedulingPolicy{Basic: &scheduling.BasicSchedulingPolicy{}}
 		return mkWorkload(func(w *scheduling.Workload) {
 			w.Spec.PodGroupTemplates = []scheduling.PodGroupTemplate{{
 				Name:                  "top",
 				SchedulingPolicy:      policy,
-				SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Spreading: pgt},
+				SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Distribution: pgt},
 			}}
 			w.Spec.CompositePodGroupTemplates = []scheduling.CompositePodGroupTemplate{{
 				Name:                  "root",
 				SchedulingPolicy:      scheduling.CompositePodGroupSchedulingPolicy{Basic: &scheduling.CompositeBasicSchedulingPolicy{}},
-				SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{Topology: []scheduling.TopologyConstraint{{Key: "zone"}}, Spreading: cpgt},
+				SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{Topology: []scheduling.TopologyConstraint{{Key: "zone"}}, Distribution: cpgt},
 				PodGroupTemplates: []scheduling.PodGroupTemplate{{
 					Name:                  "nested",
 					SchedulingPolicy:      policy,
-					SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Spreading: nested},
+					SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{Distribution: nested},
 				}},
 			}}
 		})
 	}
-	pgtPath := field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "spreading")
-	cpgtPath := field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "spreading")
-	nestedPath := field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "spreading")
+	pgtPath := field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution")
+	cpgtPath := field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution")
+	nestedPath := field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution")
 
 	tests := map[string]struct {
 		workload *scheduling.Workload
@@ -129,16 +129,16 @@ func TestValidateWorkloadTemplateSpreading(t *testing.T) {
 	}{
 		"each template with the form its kind accepts": {
 			workload: workloadWith(
-				[]scheduling.TopologySpreadingConstraint{podLimit},
-				[]scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
-				[]scheduling.TopologySpreadingConstraint{podLimit},
+				[]scheduling.TopologyDistributionConstraint{podLimit},
+				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
+				[]scheduling.TopologyDistributionConstraint{podLimit},
 			),
 		},
 		"each template with the form of the other kind": {
 			workload: workloadWith(
-				[]scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
-				[]scheduling.TopologySpreadingConstraint{podLimit},
-				[]scheduling.TopologySpreadingConstraint{childLimit("rack", 1)},
+				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
+				[]scheduling.TopologyDistributionConstraint{podLimit},
+				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 			),
 			want: field.ErrorList{
 				field.Required(pgtPath.Index(0).Child("groupSelector"), ""),
@@ -147,7 +147,7 @@ func TestValidateWorkloadTemplateSpreading(t *testing.T) {
 			},
 		},
 		"child limit on the topology key of a template": {
-			workload: workloadWith(nil, []scheduling.TopologySpreadingConstraint{childLimit("zone", 1)}, nil),
+			workload: workloadWith(nil, []scheduling.TopologyDistributionConstraint{childLimit("zone", 1)}, nil),
 			want:     field.ErrorList{field.Invalid(cpgtPath.Index(0).Child("key"), nil, "")},
 		},
 	}

@@ -98,7 +98,7 @@ func (*compositePodGroupStrategy) PrepareForUpdate(ctx context.Context, obj, old
 	dropDisabledTopologyChildPlacementFields(&newCPG.Spec, &oldCPG.Spec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes the spreading constraints of the CompositePodGroup when the
+// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the CompositePodGroup when the
 // TopologyChildPlacement feature gate is disabled and the old object did not use them.
 func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldSpec) {
@@ -107,11 +107,11 @@ func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.Composit
 	if spec == nil || spec.SchedulingConstraints == nil {
 		return
 	}
-	spec.SchedulingConstraints.Spreading = nil
+	spec.SchedulingConstraints.Distribution = nil
 }
 
 func topologyChildPlacementInUse(spec *scheduling.CompositePodGroupSpec) bool {
-	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.Spreading) > 0
+	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.Distribution) > 0
 }
 
 func (*compositePodGroupStrategy) ValidateUpdate(ctx context.Context, obj, old runtime.Object) field.ErrorList {

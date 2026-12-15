@@ -30,16 +30,16 @@ import (
 )
 
 func TestPodsAndPeersConstraints(t *testing.T) {
-	rackPods := scheduling.TopologySpreadingConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
-	rackPeers := scheduling.TopologySpreadingConstraint{
+	rackPods := scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	rackPeers := scheduling.TopologyDistributionConstraint{
 		Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1),
 		GroupSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}},
 	}
-	specWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.PodGroupSpec {
+	specWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroupSpec {
 		return &scheduling.PodGroupSpec{
 			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
-				Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
-				Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
+				Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
 			},
 		}
 	}

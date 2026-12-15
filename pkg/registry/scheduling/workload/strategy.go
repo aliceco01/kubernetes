@@ -141,7 +141,7 @@ func dropDisabledPodGroupTemplatesFields(templates, oldTemplates []scheduling.Po
 	}
 }
 
-// dropDisabledPodGroupTemplateTopologyChildPlacementFields removes the spreading constraints of the PodGroupTemplate when the
+// dropDisabledPodGroupTemplateTopologyChildPlacementFields removes the distribution constraints of the PodGroupTemplate when the
 // TopologyChildPlacement feature gate is disabled and the old object did not use them.
 func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTemplate *scheduling.PodGroupTemplate) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || podGroupTemplateTopologyChildPlacementInUse(oldTemplate) {
@@ -150,11 +150,11 @@ func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTempl
 	if template == nil || template.SchedulingConstraints == nil {
 		return
 	}
-	template.SchedulingConstraints.Spreading = nil
+	template.SchedulingConstraints.Distribution = nil
 }
 
 func podGroupTemplateTopologyChildPlacementInUse(template *scheduling.PodGroupTemplate) bool {
-	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Spreading) > 0
+	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Distribution) > 0
 }
 
 func dropDisabledCompositePodGroupTemplatesFields(templates, oldTemplates []scheduling.CompositePodGroupTemplate) {
@@ -206,7 +206,7 @@ func dropDisabledDRAWorkloadResourceClaimsFields(template, oldTemplate *scheduli
 	template.ResourceClaims = nil
 }
 
-// dropDisabledTopologyChildPlacementFields removes the spreading constraints of the CompositePodGroupTemplate when the
+// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the CompositePodGroupTemplate when the
 // TopologyChildPlacement feature gate is disabled and the old object did not use them.
 func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.CompositePodGroupTemplate) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldTemplate) {
@@ -215,11 +215,11 @@ func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.
 	if template == nil || template.SchedulingConstraints == nil {
 		return
 	}
-	template.SchedulingConstraints.Spreading = nil
+	template.SchedulingConstraints.Distribution = nil
 }
 
 func topologyChildPlacementInUse(template *scheduling.CompositePodGroupTemplate) bool {
-	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Spreading) > 0
+	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Distribution) > 0
 }
 
 func schedulingConstraintsInUse(pgt *scheduling.PodGroupTemplate) bool {

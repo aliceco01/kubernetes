@@ -40,16 +40,16 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1beta1.TopologySpreadingConstraint {
-	return schedulingv1beta1.TopologySpreadingConstraint{
+func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1beta1.TopologyDistributionConstraint {
+	return schedulingv1beta1.TopologyDistributionConstraint{
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},
 	}
 }
 
-func podsConstraintFor(key string, maxPods int32) schedulingv1beta1.TopologySpreadingConstraint {
-	return schedulingv1beta1.TopologySpreadingConstraint{
+func podsConstraintFor(key string, maxPods int32) schedulingv1beta1.TopologyDistributionConstraint {
+	return schedulingv1beta1.TopologyDistributionConstraint{
 		Key:              key,
 		MaxPodsPerDomain: ptr.To(maxPods),
 	}
@@ -63,8 +63,8 @@ func rootPodGroup(name, app string, constraints ...any) *schedulingv1beta1.PodGr
 	}
 	pg := w.Obj()
 	if len(constraints) > 0 {
-		topology, spreading := splitConstraints(constraints)
-		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
+		topology, distribution := splitConstraints(constraints)
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Distribution: distribution}
 	}
 	return pg
 }

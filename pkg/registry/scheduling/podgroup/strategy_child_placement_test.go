@@ -30,12 +30,12 @@ import (
 
 func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 	// Validation rejects a child limit on a PodGroup, but with the gate off it must be dropped before that.
-	rackChildLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
-	podGroupWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.PodGroup {
+	rackChildLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+	podGroupWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
 		return &scheduling.PodGroup{Spec: scheduling.PodGroupSpec{
 			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
-				Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
-				Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
+				Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
 			},
 		}}
 	}
@@ -51,7 +51,7 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 			obj:      podGroupWith(rackChildLimit),
 			expected: podGroupWith(rackChildLimit),
 		},
-		"gate off: spreading dropped on create, topology kept": {
+		"gate off: distribution dropped on create, topology kept": {
 			obj:      podGroupWith(rackChildLimit),
 			expected: podGroupWith(),
 		},

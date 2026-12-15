@@ -28,16 +28,16 @@ import (
 
 // peerGroup is a PodGroup or CompositePodGroup that can count against a peer limit.
 type peerGroup struct {
-	key       fwk.EntityKey
-	labels    labels.Set
-	parent    *string
-	spreading []schedulingv1beta1.TopologySpreadingConstraint
+	key          fwk.EntityKey
+	labels       labels.Set
+	parent       *string
+	distribution []schedulingv1beta1.TopologyDistributionConstraint
 }
 
 // peersConstraint returns the peer limit among the given ones, if any.
-func peersConstraint(spreading []schedulingv1beta1.TopologySpreadingConstraint) *schedulingv1beta1.TopologySpreadingConstraint {
-	for i := range spreading {
-		c := &spreading[i]
+func peersConstraint(distribution []schedulingv1beta1.TopologyDistributionConstraint) *schedulingv1beta1.TopologyDistributionConstraint {
+	for i := range distribution {
+		c := &distribution[i]
 		if c.MaxGroupsPerDomain != nil && c.GroupSelector != nil {
 			return c
 		}
@@ -63,7 +63,7 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 	for _, pg := range lister.PodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.PodGroupKey(namespace, pg.Name), labels: pg.Labels, parent: pg.Spec.ParentCompositePodGroupName}
 		if pg.Spec.SchedulingConstraints != nil {
-			g.spreading = pg.Spec.SchedulingConstraints.Spreading
+			g.distribution = pg.Spec.SchedulingConstraints.Distribution
 		}
 		idx.groups = append(idx.groups, g)
 		idx.byKey[g.key] = g
@@ -71,7 +71,7 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 	for _, cpg := range lister.CompositePodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.CompositePodGroupKey(namespace, cpg.Name), labels: cpg.Labels, parent: cpg.Spec.ParentCompositePodGroupName}
 		if cpg.Spec.SchedulingConstraints != nil {
-			g.spreading = cpg.Spec.SchedulingConstraints.Spreading
+			g.distribution = cpg.Spec.SchedulingConstraints.Distribution
 		}
 		idx.groups = append(idx.groups, g)
 		idx.byKey[g.key] = g
@@ -170,7 +170,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 	}
 
 	var own *childPlacementConstraint
-	if c := peersConstraint(self.spreading); c != nil {
+	if c := peersConstraint(self.distribution); c != nil {
 		selector, err := metav1.LabelSelectorAsSelector(c.GroupSelector)
 		if err != nil {
 			return nil, nil, fmt.Errorf("parsing groupSelector of %s: %w", self.key, err)
@@ -193,7 +193,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 
 	var blocked map[string]sets.Set[string]
 	for _, g := range idx.groups {
-		c := peersConstraint(g.spreading)
+		c := peersConstraint(g.distribution)
 		if c == nil || idx.sameBranch(self.key, g.key) {
 			continue
 		}

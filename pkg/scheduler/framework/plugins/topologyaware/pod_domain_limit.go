@@ -64,12 +64,12 @@ func (s *podDomainLimitState) inGroup(pod *v1.Pod) bool {
 }
 
 // podsConstraint returns the pod limit of the pod group, if any.
-func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologySpreadingConstraint {
+func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyDistributionConstraint {
 	if pg.Spec.SchedulingConstraints == nil {
 		return nil
 	}
-	for i := range pg.Spec.SchedulingConstraints.Spreading {
-		c := &pg.Spec.SchedulingConstraints.Spreading[i]
+	for i := range pg.Spec.SchedulingConstraints.Distribution {
+		c := &pg.Spec.SchedulingConstraints.Distribution[i]
 		if c.MaxPodsPerDomain != nil {
 			return c
 		}

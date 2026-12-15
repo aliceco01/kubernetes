@@ -30,7 +30,7 @@ spec:
     - key: {{ . }}
     {{- end }}
     {{- with .childrenTopologyKey }}
-    spreading:
+    distribution:
     - key: {{ . }}
       maxGroupsPerDomain: {{ or $.maxGroupsPerDomain 1 }}
     {{- end }}

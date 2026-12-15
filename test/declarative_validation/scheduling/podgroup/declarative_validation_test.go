@@ -135,37 +135,37 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableTopologyAwareScheduling: true,
 			expectedErrs:                  field.ErrorList{field.TooMany(field.NewPath("spec", "schedulingConstraints", "topology"), 2, 1).WithOrigin("maxItems")},
 		},
-		"valid spreading with a pod limit and a peer limit": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(podLimit("rack", 1), peerLimit("rack", 1))),
+		"valid distribution with a pod limit and a peer limit": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1))),
 			enableTopologyAwareScheduling: true,
 		},
-		"too many spreading constraints": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(podLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+		"too many distribution constraints": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
 			enableTopologyAwareScheduling: true,
 			expectedErrs: field.ErrorList{
-				field.TooMany(field.NewPath("spec", "schedulingConstraints", "spreading"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "spreading").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.TooMany(field.NewPath("spec", "schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
 			},
 		},
-		"spreading constraint with maxPodsPerDomain below minimum": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(podLimit("rack", 0))),
+		"distribution constraint with maxPodsPerDomain below minimum": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 0))),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum")},
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum")},
 		},
-		"spreading constraint with maxGroupsPerDomain below minimum": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(peerLimit("rack", 0))),
+		"distribution constraint with maxGroupsPerDomain below minimum": {
+			input:                         mkValidPodGroup(setDistributionConstraints(peerLimit("rack", 0))),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
 		},
-		"spreading constraint with empty key": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(podLimit("", 1))),
+		"distribution constraint with empty key": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("", 1))),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("key"), "")},
+			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("key"), "")},
 		},
-		"spreading constraint with invalid key": {
-			input:                         mkValidPodGroup(setSpreadingConstraints(podLimit("Example.com/Foo", 1))),
+		"distribution constraint with invalid key": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("Example.com/Foo", 1))),
 			enableTopologyAwareScheduling: true,
-			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "spreading").Index(0).Child("key"), nil, "").WithOrigin("format=k8s-label-key")},
+			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("key"), nil, "").WithOrigin("format=k8s-label-key")},
 		},
 		"valid with empty schedulingConstraints": {
 			input:                         mkValidPodGroup(setSchedulingConstraints()),
@@ -1013,21 +1013,21 @@ func setLabel(k, v string) func(obj *scheduling.PodGroup) {
 	}
 }
 
-func setSpreadingConstraints(constraints ...scheduling.TopologySpreadingConstraint) func(obj *scheduling.PodGroup) {
+func setDistributionConstraints(constraints ...scheduling.TopologyDistributionConstraint) func(obj *scheduling.PodGroup) {
 	return func(obj *scheduling.PodGroup) {
 		if obj.Spec.SchedulingConstraints == nil {
 			setSchedulingConstraints()(obj)
 		}
-		obj.Spec.SchedulingConstraints.Spreading = constraints
+		obj.Spec.SchedulingConstraints.Distribution = constraints
 	}
 }
 
-func podLimit(key string, maxPods int32) scheduling.TopologySpreadingConstraint {
-	return scheduling.TopologySpreadingConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+func podLimit(key string, maxPods int32) scheduling.TopologyDistributionConstraint {
+	return scheduling.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
 }
 
-func peerLimit(key string, maxGroups int32) scheduling.TopologySpreadingConstraint {
-	return scheduling.TopologySpreadingConstraint{
+func peerLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
+	return scheduling.TopologyDistributionConstraint{
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": "foo"}},

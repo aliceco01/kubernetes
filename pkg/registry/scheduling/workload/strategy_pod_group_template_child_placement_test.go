@@ -29,16 +29,16 @@ import (
 )
 
 func TestDropDisabledTopologyChildPlacementPodGroupTemplateFields(t *testing.T) {
-	podLimit := scheduling.TopologySpreadingConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	podLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
 	// The workload has a top-level leaf template and one nested in a composite template,
-	// both with a topology constraint and the given spreading constraints.
-	workloadWith := func(spreading ...scheduling.TopologySpreadingConstraint) *scheduling.Workload {
+	// both with a topology constraint and the given distribution constraints.
+	workloadWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.Workload {
 		leaf := func(name string) scheduling.PodGroupTemplate {
 			return scheduling.PodGroupTemplate{
 				Name: name,
 				SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
-					Topology:  []scheduling.TopologyConstraint{{Key: "zone"}},
-					Spreading: append([]scheduling.TopologySpreadingConstraint(nil), spreading...),
+					Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
+					Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
 				},
 			}
 		}
@@ -62,7 +62,7 @@ func TestDropDisabledTopologyChildPlacementPodGroupTemplateFields(t *testing.T) 
 			obj:      workloadWith(podLimit),
 			expected: workloadWith(podLimit),
 		},
-		"gate off: spreading dropped on create, topology kept": {
+		"gate off: distribution dropped on create, topology kept": {
 			obj:      workloadWith(podLimit),
 			expected: workloadWith(),
 		},

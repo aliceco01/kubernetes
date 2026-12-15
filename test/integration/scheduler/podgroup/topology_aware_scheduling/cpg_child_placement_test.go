@@ -37,7 +37,7 @@ func withChildrenConstraint(cpg *schedulingv1beta1.CompositePodGroup, key string
 	if cpg.Spec.SchedulingConstraints == nil {
 		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{}
 	}
-	cpg.Spec.SchedulingConstraints.Spreading = append(cpg.Spec.SchedulingConstraints.Spreading, schedulingv1beta1.TopologySpreadingConstraint{
+	cpg.Spec.SchedulingConstraints.Distribution = append(cpg.Spec.SchedulingConstraints.Distribution, schedulingv1beta1.TopologyDistributionConstraint{
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
 	})

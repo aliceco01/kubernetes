@@ -17,7 +17,7 @@ spec:
   {{- end }}
   {{- if or .podsTopologyKey .peersTopologyKey }}
   schedulingConstraints:
-    spreading:
+    distribution:
     {{- with .podsTopologyKey }}
     - key: {{ . }}
       maxPodsPerDomain: {{ or $.maxPodsPerDomain 1 }}

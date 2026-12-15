@@ -29,15 +29,15 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func childLimit(key string) scheduling.TopologySpreadingConstraint {
-	return scheduling.TopologySpreadingConstraint{Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
+func childLimit(key string) scheduling.TopologyDistributionConstraint {
+	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
 }
 
-func withConstraints(topologyKey string, spreading ...scheduling.TopologySpreadingConstraint) *scheduling.CompositePodGroup {
+func withConstraints(topologyKey string, distribution ...scheduling.TopologyDistributionConstraint) *scheduling.CompositePodGroup {
 	result := cpg.DeepCopy()
 	result.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{
-		Topology:  []scheduling.TopologyConstraint{{Key: topologyKey}},
-		Spreading: spreading,
+		Topology:     []scheduling.TopologyConstraint{{Key: topologyKey}},
+		Distribution: distribution,
 	}
 	return result
 }
@@ -55,7 +55,7 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 			obj:      withConstraints("zone", childLimit("rack")),
 			expected: withConstraints("zone", childLimit("rack")),
 		},
-		"gate off: spreading dropped on create, topology kept": {
+		"gate off: distribution dropped on create, topology kept": {
 			obj:      withConstraints("zone", childLimit("rack")),
 			expected: withConstraints("zone"),
 		},

@@ -183,7 +183,7 @@ func dropDisabledPodGroupSpecFields(podGroupSpec, oldPodGroupSpec *scheduling.Po
 	dropDisabledParentCompositePodGroupNameField(podGroupSpec, oldPodGroupSpec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes the spreading constraints of the PodGroup when the
+// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the PodGroup when the
 // TopologyChildPlacement feature gate is disabled and the old object did not use them.
 func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
 	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldPodGroupSpec) {
@@ -192,11 +192,11 @@ func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *sch
 	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
 		return
 	}
-	podGroupSpec.SchedulingConstraints.Spreading = nil
+	podGroupSpec.SchedulingConstraints.Distribution = nil
 }
 
 func topologyChildPlacementInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
-	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.Spreading) > 0
+	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.Distribution) > 0
 }
 
 func dropDisabledPodGroupStatusFields(newPodGroup, oldPodGroup *scheduling.PodGroup) {

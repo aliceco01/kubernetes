@@ -48,20 +48,20 @@ func withTopology(pg *schedulingv1beta1.PodGroup, key string) *schedulingv1beta1
 	return pg
 }
 
-func withSpreading(pg *schedulingv1beta1.PodGroup, constraints ...schedulingv1beta1.TopologySpreadingConstraint) *schedulingv1beta1.PodGroup {
+func withDistribution(pg *schedulingv1beta1.PodGroup, constraints ...schedulingv1beta1.TopologyDistributionConstraint) *schedulingv1beta1.PodGroup {
 	if pg.Spec.SchedulingConstraints == nil {
 		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{}
 	}
-	pg.Spec.SchedulingConstraints.Spreading = append(pg.Spec.SchedulingConstraints.Spreading, constraints...)
+	pg.Spec.SchedulingConstraints.Distribution = append(pg.Spec.SchedulingConstraints.Distribution, constraints...)
 	return pg
 }
 
-func podLimit(key string, maxPodsPerDomain int32) schedulingv1beta1.TopologySpreadingConstraint {
-	return schedulingv1beta1.TopologySpreadingConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPodsPerDomain)}
+func podLimit(key string, maxPodsPerDomain int32) schedulingv1beta1.TopologyDistributionConstraint {
+	return schedulingv1beta1.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPodsPerDomain)}
 }
 
-func peerLimit(key string, maxGroupsPerDomain int32, app string) schedulingv1beta1.TopologySpreadingConstraint {
-	return schedulingv1beta1.TopologySpreadingConstraint{
+func peerLimit(key string, maxGroupsPerDomain int32, app string) schedulingv1beta1.TopologyDistributionConstraint {
+	return schedulingv1beta1.TopologyDistributionConstraint{
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},
@@ -112,7 +112,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
 						},
 					},
-					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withSpreading(rootGang("pg", "", 3), podLimit("rack", 1))},
+					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withDistribution(rootGang("pg", "", 3), podLimit("rack", 1))},
 					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
 					{Name: "Verify no pod is scheduled: 3 pods need 3 racks", WaitForPodsUnschedulable: []string{"p1", "p2", "p3"}},
 					{Name: "Add a third rack", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r3", "rack-3", "zone-1", "4")}},
@@ -133,7 +133,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
 						},
 					},
-					{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withSpreading(rootBasic("pg", ""), podLimit("rack", 2))},
+					{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withDistribution(rootBasic("pg", ""), podLimit("rack", 2))},
 					{Name: "Create 4 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg"), makePod("p4", "pg")}},
 					{Name: "Verify 4 pods are scheduled", WaitForPodsScheduled: []string{"p1", "p2", "p3", "p4"}},
 					{Name: "Create a fifth pod", CreatePods: []*v1.Pod{makePod("p5", "pg")}},
@@ -161,7 +161,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 					},
 					{
 						Name:           "Create a gang PodGroup of 3 in one zone with one pod per rack",
-						CreatePodGroup: withSpreading(withTopology(rootGang("pg", "", 3), "zone"), podLimit("rack", 1)),
+						CreatePodGroup: withDistribution(withTopology(rootGang("pg", "", 3), "zone"), podLimit("rack", 1)),
 					},
 					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
 					{Name: "Verify all pods are scheduled", WaitForPodsScheduled: []string{"p1", "p2", "p3"}},
@@ -179,7 +179,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 				name: "gate disabled: the pod limit is dropped on create and pods share a rack",
 				steps: []stepsframework.Step{
 					{Name: "Create 1 rack with 4 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4")}},
-					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withSpreading(rootGang("pg", "", 3), podLimit("rack", 1))},
+					{Name: "Create a gang PodGroup of 3 with one pod per rack", CreatePodGroup: withDistribution(rootGang("pg", "", 3), podLimit("rack", 1))},
 					{Name: "Create 3 pods", CreatePods: []*v1.Pod{makePod("p1", "pg"), makePod("p2", "pg"), makePod("p3", "pg")}},
 					{Name: "Verify all pods are scheduled in the one rack", WaitForPodsScheduled: []string{"p1", "p2", "p3"}},
 				},
@@ -197,9 +197,9 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "8"),
 						},
 					},
-					{Name: "Create group a", CreatePodGroup: withSpreading(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
-					{Name: "Create group b", CreatePodGroup: withSpreading(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
-					{Name: "Create group c", CreatePodGroup: withSpreading(rootGang("c", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group a", CreatePodGroup: withDistribution(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group b", CreatePodGroup: withDistribution(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group c", CreatePodGroup: withDistribution(rootGang("c", "x", 2), peerLimit("rack", 1, "x"))},
 					{Name: "Create the pods of a and b", CreatePods: []*v1.Pod{makePod("a1", "a"), makePod("a2", "a"), makePod("b1", "b"), makePod("b2", "b")}},
 					{Name: "Verify a and b are scheduled", WaitForPodsScheduled: []string{"a1", "a2", "b1", "b2"}},
 					{Name: "Verify a is in one rack", VerifyAssignedInOneDomain: &stepsframework.VerifyAssignedInOneDomain{Pods: []string{"a1", "a2"}, TopologyKey: "rack"}},
@@ -225,7 +225,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 						},
 					},
 					{Name: "Group a already runs one pod on rack-1", CreatePods: []*v1.Pod{makeAssignedGroupPod("a1", "a", "node-r1", "1")}},
-					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withSpreading(rootGang("a", "", 1), peerLimit("rack", 1, "x"))},
+					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("a", "", 1), peerLimit("rack", 1, "x"))},
 					{Name: "Create group b, labeled x, without constraints", CreatePodGroup: rootGang("b", "x", 2)},
 					{Name: "Create group c, not labeled, without constraints", CreatePodGroup: rootGang("c", "", 2)},
 					{Name: "Create the pods of b, which fit rack-2 exactly", CreatePods: []*v1.Pod{makePod("b1", "b"), makePod("b2", "b")}},
@@ -257,9 +257,9 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 							makeNodeWithCPU("node-r3", "rack-3", "zone-1", "8"),
 						},
 					},
-					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withSpreading(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
-					{Name: "Create group b, exclusive against groups labeled x", CreatePodGroup: withSpreading(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
-					{Name: "Create group s with one pod per rack", CreatePodGroup: withSpreading(rootGang("s", "", 3), podLimit("rack", 1))},
+					{Name: "Create group a, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group b, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group s with one pod per rack", CreatePodGroup: withDistribution(rootGang("s", "", 3), podLimit("rack", 1))},
 					{
 						Name: "Create the pods",
 						CreatePods: []*v1.Pod{
@@ -281,8 +281,8 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 				name: "gate disabled: the peer limit is dropped on create and groups share a rack",
 				steps: []stepsframework.Step{
 					{Name: "Create 1 rack with 8 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8")}},
-					{Name: "Create group a", CreatePodGroup: withSpreading(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
-					{Name: "Create group b", CreatePodGroup: withSpreading(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group a", CreatePodGroup: withDistribution(rootGang("a", "x", 2), peerLimit("rack", 1, "x"))},
+					{Name: "Create group b", CreatePodGroup: withDistribution(rootGang("b", "x", 2), peerLimit("rack", 1, "x"))},
 					{Name: "Create the pods", CreatePods: []*v1.Pod{makePod("a1", "a"), makePod("a2", "a"), makePod("b1", "b"), makePod("b2", "b")}},
 					{Name: "Verify all pods are scheduled in the one rack", WaitForPodsScheduled: []string{"a1", "a2", "b1", "b2"}},
 				},
@@ -403,7 +403,7 @@ func testPodLimitWithOpportunisticBatching(t *testing.T, batching bool) {
 	}
 	steps := []stepsframework.Step{
 		{Name: "Create 4 racks of 3 nodes", CreateNodes: nodes},
-		{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withSpreading(rootBasic("pg", ""), podLimit("rack", maxPerRack))},
+		{Name: "Create a basic PodGroup with at most 2 pods per rack", CreatePodGroup: withDistribution(rootBasic("pg", ""), podLimit("rack", maxPerRack))},
 		{Name: "Create 8 pods", CreatePods: pods},
 		{Name: "Verify all pods are scheduled", WaitForPodsScheduled: podNames},
 		{Name: "Create a ninth pod", CreatePods: []*v1.Pod{makePod("p9", "pg")}},

@@ -771,7 +771,7 @@ type PodGroupSchedulingConstraints struct {
 	// +k8s:listType=atomic
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
 
-	// spreading limits how many groups or pods are placed in the same topology domain.
+	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a pod limit and a peer limit.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
@@ -781,7 +781,7 @@ type PodGroupSchedulingConstraints struct {
 	// +k8s:maxItems=2
 	// +listType=atomic
 	// +k8s:listType=atomic
-	Spreading []TopologySpreadingConstraint `json:"spreading,omitempty" protobuf:"bytes,2,rep,name=spreading"`
+	Distribution []TopologyDistributionConstraint `json:"distribution,omitempty" protobuf:"bytes,2,rep,name=distribution"`
 }
 
 // TopologyConstraint defines a topology constraint for a PodGroup.
@@ -799,9 +799,9 @@ type TopologyConstraint struct {
 	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
 }
 
-// TopologySpreadingConstraint limits how many groups or pods are placed in the
+// TopologyDistributionConstraint limits how many groups or pods are placed in the
 // same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.
-type TopologySpreadingConstraint struct {
+type TopologyDistributionConstraint struct {
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
 	// so the pods the constraint applies to cannot be scheduled onto them.
@@ -1224,7 +1224,7 @@ type CompositePodGroupSchedulingConstraints struct {
 	// +k8s:listType=atomic
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
 
-	// spreading limits how many groups or pods are placed in the same topology domain.
+	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a child limit and a peer limit.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
 	//
@@ -1234,7 +1234,7 @@ type CompositePodGroupSchedulingConstraints struct {
 	// +k8s:maxItems=2
 	// +listType=atomic
 	// +k8s:listType=atomic
-	Spreading []TopologySpreadingConstraint `json:"spreading,omitempty" protobuf:"bytes,2,rep,name=spreading"`
+	Distribution []TopologyDistributionConstraint `json:"distribution,omitempty" protobuf:"bytes,2,rep,name=distribution"`
 }
 
 // Well-known condition types for CompositePodGroups.

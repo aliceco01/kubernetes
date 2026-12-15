@@ -42,8 +42,8 @@ import (
 
 const testNamespace = "default"
 
-func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologySpreadingConstraint {
-	return schedulingv1beta1.TopologySpreadingConstraint{
+func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologyDistributionConstraint {
+	return schedulingv1beta1.TopologyDistributionConstraint{
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 	}
@@ -53,21 +53,21 @@ func selfConstraint(key string) schedulingv1beta1.TopologyConstraint {
 	return schedulingv1beta1.TopologyConstraint{Key: key}
 }
 
-// splitConstraints sorts constraints into the topology and the spreading list by their type.
-func splitConstraints(constraints []any) ([]schedulingv1beta1.TopologyConstraint, []schedulingv1beta1.TopologySpreadingConstraint) {
+// splitConstraints sorts constraints into the topology and the distribution list by their type.
+func splitConstraints(constraints []any) ([]schedulingv1beta1.TopologyConstraint, []schedulingv1beta1.TopologyDistributionConstraint) {
 	var topology []schedulingv1beta1.TopologyConstraint
-	var spreading []schedulingv1beta1.TopologySpreadingConstraint
+	var distribution []schedulingv1beta1.TopologyDistributionConstraint
 	for _, c := range constraints {
 		switch c := c.(type) {
 		case schedulingv1beta1.TopologyConstraint:
 			topology = append(topology, c)
-		case schedulingv1beta1.TopologySpreadingConstraint:
-			spreading = append(spreading, c)
+		case schedulingv1beta1.TopologyDistributionConstraint:
+			distribution = append(distribution, c)
 		default:
 			panic(fmt.Sprintf("unexpected constraint type %T", c))
 		}
 	}
-	return topology, spreading
+	return topology, distribution
 }
 
 func compositeWithConstraints(name, parent string, constraints ...any) *schedulingv1beta1.CompositePodGroup {
@@ -77,8 +77,8 @@ func compositeWithConstraints(name, parent string, constraints ...any) *scheduli
 	}
 	cpg := w.Obj()
 	if len(constraints) > 0 {
-		topology, spreading := splitConstraints(constraints)
-		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
+		topology, distribution := splitConstraints(constraints)
+		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: topology, Distribution: distribution}
 	}
 	return cpg
 }
@@ -86,8 +86,8 @@ func compositeWithConstraints(name, parent string, constraints ...any) *scheduli
 func childPodGroup(name, parent string, constraints ...any) *schedulingv1beta1.PodGroup {
 	pg := st.MakePodGroup().Name(name).Namespace(testNamespace).ParentCompositePodGroup(parent).Obj()
 	if len(constraints) > 0 {
-		topology, spreading := splitConstraints(constraints)
-		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Spreading: spreading}
+		topology, distribution := splitConstraints(constraints)
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Distribution: distribution}
 	}
 	return pg
 }
