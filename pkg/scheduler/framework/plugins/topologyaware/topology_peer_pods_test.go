@@ -78,6 +78,8 @@ func labeled[T metav1.Object](obj T, app string) T {
 }
 
 // The type of a constraint decides which limit it is. The other fields do not.
+// A group with a constraint that matches no limit here is not placed at all, see
+// TestUnenforceableDistributionIsNotPlaced.
 func TestDistributionTypeDispatch(t *testing.T) {
 	one := ptr.To[int32](1)
 	selector := &metav1.LabelSelector{}
@@ -115,7 +117,7 @@ func TestDistributionTypeDispatch(t *testing.T) {
 		"unknown type": {
 			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
 		},
-		// A stored constraint always has the limit of its type. Without it the constraint is ignored.
+		// A stored constraint always has the limit of its type.
 		"PeerGroups without maxGroupsPerDomain": {
 			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxPodsPerDomain: one, GroupSelector: selector},
 		},

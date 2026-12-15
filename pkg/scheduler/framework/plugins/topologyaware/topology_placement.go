@@ -150,6 +150,9 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 	var childConstraint, peerConstraint *childPlacementConstraint
 	var blockedDomains map[string]sets.Set[string]
 	if pl.enablePodGroupTopologyDistribution {
+		if status := unenforceableDistribution(pl.handle.SnapshotSharedLister(), podGroup.GetNamespace(), podGroup.GetPodGroup(), podGroup.GetCompositePodGroup()); status != nil {
+			return nil, status
+		}
 		var err error
 		childConstraint, err = pl.getChildPlacementConstraint(podGroup)
 		if err != nil {

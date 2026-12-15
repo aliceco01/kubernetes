@@ -115,7 +115,8 @@ func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.Sign
 }
 
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain
-// when the group has a pod limit.
+// when the group has a pod limit. It rejects the pod when the group, or a group above it,
+// has a distribution constraint this scheduler cannot enforce.
 func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, pod *v1.Pod, _ []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
 	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, fwk.NewStatus(fwk.Skip)
@@ -126,6 +127,11 @@ func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, 
 	if err != nil {
 		// Without the PodGroup object there is no constraint to enforce.
 		return nil, fwk.NewStatus(fwk.Skip)
+	}
+	// A pod is also rejected here, because not every pod of a group is scheduled
+	// through a placement.
+	if status := unenforceableDistribution(lister, pod.Namespace, pg, nil); status != nil {
+		return nil, status
 	}
 	constraint := podsConstraint(pg)
 	if constraint == nil {
