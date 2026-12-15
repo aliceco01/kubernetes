@@ -1609,6 +1609,12 @@
     lockToDefault: false
     preRelease: Alpha
     version: "1.38"
+- name: PodGroupTopologyDistribution
+  versionedSpecs:
+  - default: false
+    lockToDefault: false
+    preRelease: Alpha
+    version: "1.38"
 - name: PodLevelResourceManagers
   versionedSpecs:
   - default: false
@@ -2129,12 +2135,6 @@
   - default: false
     lockToDefault: false
     preRelease: Beta
-    version: "1.38"
-- name: TopologyChildPlacement
-  versionedSpecs:
-  - default: false
-    lockToDefault: false
-    preRelease: Alpha
     version: "1.38"
 - name: TopologyManagerPolicyAlphaOptions
   versionedSpecs:

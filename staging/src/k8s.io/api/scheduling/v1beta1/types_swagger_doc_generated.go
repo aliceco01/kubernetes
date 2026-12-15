@@ -102,7 +102,7 @@ func (CompositePodGroupList) SwaggerDoc() map[string]string {
 var map_CompositePodGroupSchedulingConstraints = map[string]string{
 	"":             "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
 	"topology":     "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
-	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 }
 
 func (CompositePodGroupSchedulingConstraints) SwaggerDoc() map[string]string {
@@ -225,7 +225,7 @@ func (PodGroupResourceClaimStatus) SwaggerDoc() map[string]string {
 var map_PodGroupSchedulingConstraints = map[string]string{
 	"":             "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
 	"topology":     "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
-	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 }
 
 func (PodGroupSchedulingConstraints) SwaggerDoc() map[string]string {

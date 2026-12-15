@@ -58086,7 +58086,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58619,7 +58619,7 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -59470,7 +59470,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -60003,7 +60003,7 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{

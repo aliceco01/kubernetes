@@ -28,7 +28,7 @@ type CompositePodGroupSchedulingConstraintsApplyConfiguration struct {
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
 	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a child limit and a peer limit.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
 	Distribution []TopologyDistributionConstraintApplyConfiguration `json:"distribution,omitempty"`
 }
 
