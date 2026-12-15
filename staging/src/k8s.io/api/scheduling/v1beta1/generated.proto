@@ -134,7 +134,7 @@ message CompositePodGroupSchedulingConstraints {
   // +k8s:listType=atomic
   repeated TopologyConstraint topology = 1;
 
-  // spreading limits how many groups or pods are placed in the same topology domain.
+  // distribution limits how many groups or pods are placed in the same topology domain.
   // At most one constraint of each form can be specified: a child limit and a peer limit.
   // This field is only available when the TopologyChildPlacement feature gate is enabled.
   //
@@ -144,7 +144,7 @@ message CompositePodGroupSchedulingConstraints {
   // +k8s:maxItems=2
   // +listType=atomic
   // +k8s:listType=atomic
-  repeated TopologySpreadingConstraint spreading = 2;
+  repeated TopologyDistributionConstraint distribution = 2;
 }
 
 // CompositePodGroupSchedulingPolicy defines the scheduling configuration for a CompositePodGroup.
@@ -552,7 +552,7 @@ message PodGroupSchedulingConstraints {
   // +k8s:listType=atomic
   repeated TopologyConstraint topology = 1;
 
-  // spreading limits how many groups or pods are placed in the same topology domain.
+  // distribution limits how many groups or pods are placed in the same topology domain.
   // At most one constraint of each form can be specified: a pod limit and a peer limit.
   // This field is only available when the TopologyChildPlacement feature gate is enabled.
   //
@@ -562,7 +562,7 @@ message PodGroupSchedulingConstraints {
   // +k8s:maxItems=2
   // +listType=atomic
   // +k8s:listType=atomic
-  repeated TopologySpreadingConstraint spreading = 2;
+  repeated TopologyDistributionConstraint distribution = 2;
 }
 
 // PodGroupSchedulingPolicy defines the scheduling configuration for a PodGroup.
@@ -920,9 +920,9 @@ message TopologyConstraint {
   optional string key = 1;
 }
 
-// TopologySpreadingConstraint limits how many groups or pods are placed in the
+// TopologyDistributionConstraint limits how many groups or pods are placed in the
 // same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.
-message TopologySpreadingConstraint {
+message TopologyDistributionConstraint {
   // key specifies the key of the node label representing the topology domain.
   // Nodes where this label is missing or has an empty value do not belong to any domain,
   // so the pods the constraint applies to cannot be scheduled onto them.

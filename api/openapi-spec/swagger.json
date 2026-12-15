@@ -20299,10 +20299,10 @@
     "io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingConstraints": {
       "description": "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
       "properties": {
-        "spreading": {
-          "description": "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+        "distribution": {
+          "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
           "items": {
-            "$ref": "#/definitions/io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint"
+            "$ref": "#/definitions/io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint"
           },
           "type": "array",
           "x-kubernetes-list-type": "atomic"
@@ -20611,10 +20611,10 @@
     "io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingConstraints": {
       "description": "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
       "properties": {
-        "spreading": {
-          "description": "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+        "distribution": {
+          "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
           "items": {
-            "$ref": "#/definitions/io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint"
+            "$ref": "#/definitions/io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint"
           },
           "type": "array",
           "x-kubernetes-list-type": "atomic"
@@ -20812,8 +20812,8 @@
       ],
       "type": "object"
     },
-    "io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint": {
-      "description": "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+    "io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint": {
+      "description": "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
       "properties": {
         "groupSelector": {
           "$ref": "#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector",
@@ -21104,10 +21104,10 @@
     "io.k8s.api.scheduling.v1beta1.CompositePodGroupSchedulingConstraints": {
       "description": "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
       "properties": {
-        "spreading": {
-          "description": "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+        "distribution": {
+          "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
           "items": {
-            "$ref": "#/definitions/io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint"
+            "$ref": "#/definitions/io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint"
           },
           "type": "array",
           "x-kubernetes-list-type": "atomic"
@@ -21416,10 +21416,10 @@
     "io.k8s.api.scheduling.v1beta1.PodGroupSchedulingConstraints": {
       "description": "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
       "properties": {
-        "spreading": {
-          "description": "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+        "distribution": {
+          "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
           "items": {
-            "$ref": "#/definitions/io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint"
+            "$ref": "#/definitions/io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint"
           },
           "type": "array",
           "x-kubernetes-list-type": "atomic"
@@ -21617,8 +21617,8 @@
       ],
       "type": "object"
     },
-    "io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint": {
-      "description": "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+    "io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint": {
+      "description": "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
       "properties": {
         "groupSelector": {
           "$ref": "#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector",

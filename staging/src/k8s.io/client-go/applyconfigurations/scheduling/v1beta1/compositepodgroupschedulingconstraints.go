@@ -26,10 +26,10 @@ type CompositePodGroupSchedulingConstraintsApplyConfiguration struct {
 	// topology defines the topology constraints for the composite pod group.
 	// Currently only a single topology constraint can be specified. This may change in the future.
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
-	// spreading limits how many groups or pods are placed in the same topology domain.
+	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a child limit and a peer limit.
 	// This field is only available when the TopologyChildPlacement feature gate is enabled.
-	Spreading []TopologySpreadingConstraintApplyConfiguration `json:"spreading,omitempty"`
+	Distribution []TopologyDistributionConstraintApplyConfiguration `json:"distribution,omitempty"`
 }
 
 // CompositePodGroupSchedulingConstraintsApplyConfiguration constructs a declarative configuration of the CompositePodGroupSchedulingConstraints type for use with
@@ -51,15 +51,15 @@ func (b *CompositePodGroupSchedulingConstraintsApplyConfiguration) WithTopology(
 	return b
 }
 
-// WithSpreading adds the given value to the Spreading field in the declarative configuration
+// WithDistribution adds the given value to the Distribution field in the declarative configuration
 // and returns the receiver, so that objects can be build by chaining "With" function invocations.
-// If called multiple times, values provided by each call will be appended to the Spreading field.
-func (b *CompositePodGroupSchedulingConstraintsApplyConfiguration) WithSpreading(values ...*TopologySpreadingConstraintApplyConfiguration) *CompositePodGroupSchedulingConstraintsApplyConfiguration {
+// If called multiple times, values provided by each call will be appended to the Distribution field.
+func (b *CompositePodGroupSchedulingConstraintsApplyConfiguration) WithDistribution(values ...*TopologyDistributionConstraintApplyConfiguration) *CompositePodGroupSchedulingConstraintsApplyConfiguration {
 	for i := range values {
 		if values[i] == nil {
-			panic("nil value passed to WithSpreading")
+			panic("nil value passed to WithDistribution")
 		}
-		b.Spreading = append(b.Spreading, *values[i])
+		b.Distribution = append(b.Distribution, *values[i])
 	}
 	return b
 }

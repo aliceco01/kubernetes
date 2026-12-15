@@ -41,7 +41,7 @@ spec:
   priority: 7
   priorityClassName: priorityClassNameValue
   schedulingConstraints:
-    spreading:
+    distribution:
     - groupSelector:
         matchExpressions:
         - key: keyValue

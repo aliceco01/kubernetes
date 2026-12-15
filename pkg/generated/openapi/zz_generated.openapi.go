@@ -1256,7 +1256,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1alpha3.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                           schema_k8sio_api_scheduling_v1alpha3_SingleCompositeDisruptionMode(ref),
 		schedulingv1alpha3.SingleDisruptionMode{}.OpenAPIModelName():                                                    schema_k8sio_api_scheduling_v1alpha3_SingleDisruptionMode(ref),
 		schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName():                                                      schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref),
-		schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName():                                             schema_k8sio_api_scheduling_v1alpha3_TopologySpreadingConstraint(ref),
+		schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName():                                          schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref),
 		schedulingv1alpha3.TypedLocalObjectReference{}.OpenAPIModelName():                                               schema_k8sio_api_scheduling_v1alpha3_TypedLocalObjectReference(ref),
 		schedulingv1alpha3.Workload{}.OpenAPIModelName():                                                                schema_k8sio_api_scheduling_v1alpha3_Workload(ref),
 		schedulingv1alpha3.WorkloadList{}.OpenAPIModelName():                                                            schema_k8sio_api_scheduling_v1alpha3_WorkloadList(ref),
@@ -1291,7 +1291,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1beta1.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                            schema_k8sio_api_scheduling_v1beta1_SingleCompositeDisruptionMode(ref),
 		schedulingv1beta1.SingleDisruptionMode{}.OpenAPIModelName():                                                     schema_k8sio_api_scheduling_v1beta1_SingleDisruptionMode(ref),
 		schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName():                                                       schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref),
-		schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName():                                              schema_k8sio_api_scheduling_v1beta1_TopologySpreadingConstraint(ref),
+		schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName():                                           schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref),
 		schedulingv1beta1.TypedLocalObjectReference{}.OpenAPIModelName():                                                schema_k8sio_api_scheduling_v1beta1_TypedLocalObjectReference(ref),
 		schedulingv1beta1.Workload{}.OpenAPIModelName():                                                                 schema_k8sio_api_scheduling_v1beta1_Workload(ref),
 		schedulingv1beta1.WorkloadList{}.OpenAPIModelName():                                                             schema_k8sio_api_scheduling_v1beta1_WorkloadList(ref),
@@ -58079,19 +58079,19 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 					},
-					"spreading": {
+					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
 								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -58101,7 +58101,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58612,19 +58612,19 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 					},
-					"spreading": {
+					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
 								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -58634,7 +58634,7 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologySpreadingConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58964,11 +58964,11 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.Referenc
 	}
 }
 
-func schema_k8sio_api_scheduling_v1alpha3_TopologySpreadingConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
 					"key": {
@@ -59463,19 +59463,19 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 					},
-					"spreading": {
+					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
 								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -59485,7 +59485,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -59996,19 +59996,19 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 					},
-					"spreading": {
+					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
 								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "spreading limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the TopologyChildPlacement feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -60018,7 +60018,7 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologySpreadingConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -60464,11 +60464,11 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref common.Reference
 	}
 }
 
-func schema_k8sio_api_scheduling_v1beta1_TopologySpreadingConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "TopologySpreadingConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
 					"key": {

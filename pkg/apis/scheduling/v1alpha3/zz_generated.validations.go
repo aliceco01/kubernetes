@@ -332,10 +332,10 @@ func Validate_CompositePodGroupSchedulingConstraints(
 		errs = append(errs, fn(fldPath.Child("topology"), obj.Topology, oldVal, oldObj != nil)...)
 	}
 
-	{ // field schedulingv1alpha3.CompositePodGroupSchedulingConstraints.Spreading
+	{ // field schedulingv1alpha3.CompositePodGroupSchedulingConstraints.Distribution
 		fn := func(
 			fldPath *field.Path,
-			obj, oldObj []schedulingv1alpha3.TopologySpreadingConstraint,
+			obj, oldObj []schedulingv1alpha3.TopologyDistributionConstraint,
 			oldValueCorrelated bool) (errs field.ErrorList) {
 			// don't revalidate unchanged data
 			if oldValueCorrelated && op.Type == operation.Update {
@@ -356,16 +356,16 @@ func Validate_CompositePodGroupSchedulingConstraints(
 				return // do not proceed
 			}
 			// iterate the list and call the type's validation function
-			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologySpreadingConstraint); len(e) != 0 {
+			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologyDistributionConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.CompositePodGroupSchedulingConstraints) []schedulingv1alpha3.TopologySpreadingConstraint {
-				return oldObj.Spreading
+			func(oldObj *schedulingv1alpha3.CompositePodGroupSchedulingConstraints) []schedulingv1alpha3.TopologyDistributionConstraint {
+				return oldObj.Distribution
 			})
-		errs = append(errs, fn(fldPath.Child("spreading"), obj.Spreading, oldVal, oldObj != nil)...)
+		errs = append(errs, fn(fldPath.Child("distribution"), obj.Distribution, oldVal, oldObj != nil)...)
 	}
 
 	return errs
@@ -1527,10 +1527,10 @@ func Validate_PodGroupSchedulingConstraints(
 		errs = append(errs, fn(fldPath.Child("topology"), obj.Topology, oldVal, oldObj != nil)...)
 	}
 
-	{ // field schedulingv1alpha3.PodGroupSchedulingConstraints.Spreading
+	{ // field schedulingv1alpha3.PodGroupSchedulingConstraints.Distribution
 		fn := func(
 			fldPath *field.Path,
-			obj, oldObj []schedulingv1alpha3.TopologySpreadingConstraint,
+			obj, oldObj []schedulingv1alpha3.TopologyDistributionConstraint,
 			oldValueCorrelated bool) (errs field.ErrorList) {
 			// don't revalidate unchanged data
 			if oldValueCorrelated && op.Type == operation.Update {
@@ -1551,16 +1551,16 @@ func Validate_PodGroupSchedulingConstraints(
 				return // do not proceed
 			}
 			// iterate the list and call the type's validation function
-			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologySpreadingConstraint); len(e) != 0 {
+			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologyDistributionConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.PodGroupSchedulingConstraints) []schedulingv1alpha3.TopologySpreadingConstraint {
-				return oldObj.Spreading
+			func(oldObj *schedulingv1alpha3.PodGroupSchedulingConstraints) []schedulingv1alpha3.TopologyDistributionConstraint {
+				return oldObj.Distribution
 			})
-		errs = append(errs, fn(fldPath.Child("spreading"), obj.Spreading, oldVal, oldObj != nil)...)
+		errs = append(errs, fn(fldPath.Child("distribution"), obj.Distribution, oldVal, oldObj != nil)...)
 	}
 
 	return errs
@@ -2457,13 +2457,13 @@ func Validate_TopologyConstraint(
 	return errs
 }
 
-// Validate_TopologySpreadingConstraint validates an instance of TopologySpreadingConstraint according
+// Validate_TopologyDistributionConstraint validates an instance of TopologyDistributionConstraint according
 // to declarative validation rules in the API schema.
-func Validate_TopologySpreadingConstraint(
+func Validate_TopologyDistributionConstraint(
 	ctx context.Context, op operation.Operation, fldPath *field.Path,
-	obj, oldObj *schedulingv1alpha3.TopologySpreadingConstraint) (errs field.ErrorList) {
+	obj, oldObj *schedulingv1alpha3.TopologyDistributionConstraint) (errs field.ErrorList) {
 
-	{ // field schedulingv1alpha3.TopologySpreadingConstraint.Key
+	{ // field schedulingv1alpha3.TopologyDistributionConstraint.Key
 		fn := func(
 			fldPath *field.Path,
 			obj, oldObj *string,
@@ -2489,13 +2489,13 @@ func Validate_TopologySpreadingConstraint(
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.TopologySpreadingConstraint) *string {
+			func(oldObj *schedulingv1alpha3.TopologyDistributionConstraint) *string {
 				return &oldObj.Key
 			})
 		errs = append(errs, fn(fldPath.Child("key"), &obj.Key, oldVal, oldObj != nil)...)
 	}
 
-	{ // field schedulingv1alpha3.TopologySpreadingConstraint.MaxGroupsPerDomain
+	{ // field schedulingv1alpha3.TopologyDistributionConstraint.MaxGroupsPerDomain
 		fn := func(
 			fldPath *field.Path,
 			obj, oldObj *int32,
@@ -2520,13 +2520,13 @@ func Validate_TopologySpreadingConstraint(
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.TopologySpreadingConstraint) *int32 {
+			func(oldObj *schedulingv1alpha3.TopologyDistributionConstraint) *int32 {
 				return oldObj.MaxGroupsPerDomain
 			})
 		errs = append(errs, fn(fldPath.Child("maxGroupsPerDomain"), obj.MaxGroupsPerDomain, oldVal, oldObj != nil)...)
 	}
 
-	{ // field schedulingv1alpha3.TopologySpreadingConstraint.MaxPodsPerDomain
+	{ // field schedulingv1alpha3.TopologyDistributionConstraint.MaxPodsPerDomain
 		fn := func(
 			fldPath *field.Path,
 			obj, oldObj *int32,
@@ -2551,13 +2551,13 @@ func Validate_TopologySpreadingConstraint(
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.TopologySpreadingConstraint) *int32 {
+			func(oldObj *schedulingv1alpha3.TopologyDistributionConstraint) *int32 {
 				return oldObj.MaxPodsPerDomain
 			})
 		errs = append(errs, fn(fldPath.Child("maxPodsPerDomain"), obj.MaxPodsPerDomain, oldVal, oldObj != nil)...)
 	}
 
-	{ // field schedulingv1alpha3.TopologySpreadingConstraint.GroupSelector
+	{ // field schedulingv1alpha3.TopologyDistributionConstraint.GroupSelector
 		fn := func(
 			fldPath *field.Path,
 			obj, oldObj *v1.LabelSelector,
@@ -2579,7 +2579,7 @@ func Validate_TopologySpreadingConstraint(
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *schedulingv1alpha3.TopologySpreadingConstraint) *v1.LabelSelector {
+			func(oldObj *schedulingv1alpha3.TopologyDistributionConstraint) *v1.LabelSelector {
 				return oldObj.GroupSelector
 			})
 		errs = append(errs, fn(fldPath.Child("groupSelector"), obj.GroupSelector, oldVal, oldObj != nil)...)

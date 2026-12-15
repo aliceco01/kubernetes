@@ -15992,11 +15992,11 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingConstraints
   map:
     fields:
-    - name: spreading
+    - name: distribution
       type:
         list:
           elementType:
-            namedType: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+            namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
           elementRelationship: atomic
     - name: topology
       type:
@@ -16171,11 +16171,11 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingConstraints
   map:
     fields:
-    - name: spreading
+    - name: distribution
       type:
         list:
           elementType:
-            namedType: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+            namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
           elementRelationship: atomic
     - name: topology
       type:
@@ -16320,7 +16320,7 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
       default: ""
-- name: io.k8s.api.scheduling.v1alpha3.TopologySpreadingConstraint
+- name: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
   map:
     fields:
     - name: groupSelector
@@ -16494,11 +16494,11 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.CompositePodGroupSchedulingConstraints
   map:
     fields:
-    - name: spreading
+    - name: distribution
       type:
         list:
           elementType:
-            namedType: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+            namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
           elementRelationship: atomic
     - name: topology
       type:
@@ -16673,11 +16673,11 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.PodGroupSchedulingConstraints
   map:
     fields:
-    - name: spreading
+    - name: distribution
       type:
         list:
           elementType:
-            namedType: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+            namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
           elementRelationship: atomic
     - name: topology
       type:
@@ -16848,7 +16848,7 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
       default: ""
-- name: io.k8s.api.scheduling.v1beta1.TopologySpreadingConstraint
+- name: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
   map:
     fields:
     - name: groupSelector

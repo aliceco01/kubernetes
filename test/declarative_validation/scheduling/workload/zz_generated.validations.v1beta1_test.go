@@ -143,17 +143,17 @@ func init() {
 				{ErrorType: "FieldValueForbidden"},
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.spreading": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.spreading[*].key": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.spreading[*].maxGroupsPerDomain": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.spreading[*].maxPodsPerDomain": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology": {
@@ -190,17 +190,17 @@ func init() {
 			"spec.compositePodGroupTemplates[*].schedulingConstraints": {
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.spreading": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.spreading[*].key": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.spreading[*].maxGroupsPerDomain": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.spreading[*].maxPodsPerDomain": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology": {
@@ -286,17 +286,17 @@ func init() {
 				{ErrorType: "FieldValueForbidden"},
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.spreading": {
+			"spec.podGroupTemplates[*].schedulingConstraints.distribution": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.spreading[*].key": {
+			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.spreading[*].maxGroupsPerDomain": {
+			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.spreading[*].maxPodsPerDomain": {
+			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.podGroupTemplates[*].schedulingConstraints.topology": {

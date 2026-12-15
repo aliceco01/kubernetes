@@ -51,7 +51,7 @@ spec:
         resourceClaimName: resourceClaimNameValue
         resourceClaimTemplateName: resourceClaimTemplateNameValue
       schedulingConstraints:
-        spreading:
+        distribution:
         - groupSelector:
             matchExpressions:
             - key: keyValue
@@ -73,7 +73,7 @@ spec:
     priority: 6
     priorityClassName: priorityClassNameValue
     schedulingConstraints:
-      spreading:
+      distribution:
       - groupSelector:
           matchExpressions:
           - key: keyValue
@@ -108,7 +108,7 @@ spec:
       resourceClaimName: resourceClaimNameValue
       resourceClaimTemplateName: resourceClaimTemplateNameValue
     schedulingConstraints:
-      spreading:
+      distribution:
       - groupSelector:
           matchExpressions:
           - key: keyValue

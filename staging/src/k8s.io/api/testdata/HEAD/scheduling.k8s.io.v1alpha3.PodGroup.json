@@ -61,7 +61,7 @@
           "key": "keyValue"
         }
       ],
-      "spreading": [
+      "distribution": [
         {
           "key": "keyValue",
           "maxGroupsPerDomain": 2,

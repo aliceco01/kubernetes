@@ -87,7 +87,7 @@ func (m *SingleDisruptionMode) Reset() { *m = SingleDisruptionMode{} }
 
 func (m *TopologyConstraint) Reset() { *m = TopologyConstraint{} }
 
-func (m *TopologySpreadingConstraint) Reset() { *m = TopologySpreadingConstraint{} }
+func (m *TopologyDistributionConstraint) Reset() { *m = TopologyDistributionConstraint{} }
 
 func (m *TypedLocalObjectReference) Reset() { *m = TypedLocalObjectReference{} }
 
@@ -384,10 +384,10 @@ func (m *CompositePodGroupSchedulingConstraints) MarshalToSizedBuffer(dAtA []byt
 	_ = i
 	var l int
 	_ = l
-	if len(m.Spreading) > 0 {
-		for iNdEx := len(m.Spreading) - 1; iNdEx >= 0; iNdEx-- {
+	if len(m.Distribution) > 0 {
+		for iNdEx := len(m.Distribution) - 1; iNdEx >= 0; iNdEx-- {
 			{
-				size, err := m.Spreading[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				size, err := m.Distribution[iNdEx].MarshalToSizedBuffer(dAtA[:i])
 				if err != nil {
 					return 0, err
 				}
@@ -969,10 +969,10 @@ func (m *PodGroupSchedulingConstraints) MarshalToSizedBuffer(dAtA []byte) (int, 
 	_ = i
 	var l int
 	_ = l
-	if len(m.Spreading) > 0 {
-		for iNdEx := len(m.Spreading) - 1; iNdEx >= 0; iNdEx-- {
+	if len(m.Distribution) > 0 {
+		for iNdEx := len(m.Distribution) - 1; iNdEx >= 0; iNdEx-- {
 			{
-				size, err := m.Spreading[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				size, err := m.Distribution[iNdEx].MarshalToSizedBuffer(dAtA[:i])
 				if err != nil {
 					return 0, err
 				}
@@ -1372,7 +1372,7 @@ func (m *TopologyConstraint) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *TopologySpreadingConstraint) Marshal() (dAtA []byte, err error) {
+func (m *TopologyDistributionConstraint) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
 	n, err := m.MarshalToSizedBuffer(dAtA[:size])
@@ -1382,12 +1382,12 @@ func (m *TopologySpreadingConstraint) Marshal() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *TopologySpreadingConstraint) MarshalTo(dAtA []byte) (int, error) {
+func (m *TopologyDistributionConstraint) MarshalTo(dAtA []byte) (int, error) {
 	size := m.Size()
 	return m.MarshalToSizedBuffer(dAtA[:size])
 }
 
-func (m *TopologySpreadingConstraint) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+func (m *TopologyDistributionConstraint) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	_ = i
 	var l int
@@ -1764,8 +1764,8 @@ func (m *CompositePodGroupSchedulingConstraints) Size() (n int) {
 			n += 1 + l + sovGenerated(uint64(l))
 		}
 	}
-	if len(m.Spreading) > 0 {
-		for _, e := range m.Spreading {
+	if len(m.Distribution) > 0 {
+		for _, e := range m.Distribution {
 			l = e.Size()
 			n += 1 + l + sovGenerated(uint64(l))
 		}
@@ -1988,8 +1988,8 @@ func (m *PodGroupSchedulingConstraints) Size() (n int) {
 			n += 1 + l + sovGenerated(uint64(l))
 		}
 	}
-	if len(m.Spreading) > 0 {
-		for _, e := range m.Spreading {
+	if len(m.Distribution) > 0 {
+		for _, e := range m.Distribution {
 			l = e.Size()
 			n += 1 + l + sovGenerated(uint64(l))
 		}
@@ -2142,7 +2142,7 @@ func (m *TopologyConstraint) Size() (n int) {
 	return n
 }
 
-func (m *TopologySpreadingConstraint) Size() (n int) {
+func (m *TopologyDistributionConstraint) Size() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -2346,14 +2346,14 @@ func (this *CompositePodGroupSchedulingConstraints) String() string {
 		repeatedStringForTopology += strings.Replace(strings.Replace(f.String(), "TopologyConstraint", "TopologyConstraint", 1), `&`, ``, 1) + ","
 	}
 	repeatedStringForTopology += "}"
-	repeatedStringForSpreading := "[]TopologySpreadingConstraint{"
-	for _, f := range this.Spreading {
-		repeatedStringForSpreading += strings.Replace(strings.Replace(f.String(), "TopologySpreadingConstraint", "TopologySpreadingConstraint", 1), `&`, ``, 1) + ","
+	repeatedStringForDistribution := "[]TopologyDistributionConstraint{"
+	for _, f := range this.Distribution {
+		repeatedStringForDistribution += strings.Replace(strings.Replace(f.String(), "TopologyDistributionConstraint", "TopologyDistributionConstraint", 1), `&`, ``, 1) + ","
 	}
-	repeatedStringForSpreading += "}"
+	repeatedStringForDistribution += "}"
 	s := strings.Join([]string{`&CompositePodGroupSchedulingConstraints{`,
 		`Topology:` + repeatedStringForTopology + `,`,
-		`Spreading:` + repeatedStringForSpreading + `,`,
+		`Distribution:` + repeatedStringForDistribution + `,`,
 		`}`,
 	}, "")
 	return s
@@ -2510,14 +2510,14 @@ func (this *PodGroupSchedulingConstraints) String() string {
 		repeatedStringForTopology += strings.Replace(strings.Replace(f.String(), "TopologyConstraint", "TopologyConstraint", 1), `&`, ``, 1) + ","
 	}
 	repeatedStringForTopology += "}"
-	repeatedStringForSpreading := "[]TopologySpreadingConstraint{"
-	for _, f := range this.Spreading {
-		repeatedStringForSpreading += strings.Replace(strings.Replace(f.String(), "TopologySpreadingConstraint", "TopologySpreadingConstraint", 1), `&`, ``, 1) + ","
+	repeatedStringForDistribution := "[]TopologyDistributionConstraint{"
+	for _, f := range this.Distribution {
+		repeatedStringForDistribution += strings.Replace(strings.Replace(f.String(), "TopologyDistributionConstraint", "TopologyDistributionConstraint", 1), `&`, ``, 1) + ","
 	}
-	repeatedStringForSpreading += "}"
+	repeatedStringForDistribution += "}"
 	s := strings.Join([]string{`&PodGroupSchedulingConstraints{`,
 		`Topology:` + repeatedStringForTopology + `,`,
-		`Spreading:` + repeatedStringForSpreading + `,`,
+		`Distribution:` + repeatedStringForDistribution + `,`,
 		`}`,
 	}, "")
 	return s
@@ -2627,11 +2627,11 @@ func (this *TopologyConstraint) String() string {
 	}, "")
 	return s
 }
-func (this *TopologySpreadingConstraint) String() string {
+func (this *TopologyDistributionConstraint) String() string {
 	if this == nil {
 		return "nil"
 	}
-	s := strings.Join([]string{`&TopologySpreadingConstraint{`,
+	s := strings.Join([]string{`&TopologyDistributionConstraint{`,
 		`Key:` + fmt.Sprintf("%v", this.Key) + `,`,
 		`MaxGroupsPerDomain:` + valueToStringGenerated(this.MaxGroupsPerDomain) + `,`,
 		`MaxPodsPerDomain:` + valueToStringGenerated(this.MaxPodsPerDomain) + `,`,
@@ -3442,7 +3442,7 @@ func (m *CompositePodGroupSchedulingConstraints) Unmarshal(dAtA []byte) error {
 			iNdEx = postIndex
 		case 2:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Spreading", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Distribution", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -3469,8 +3469,8 @@ func (m *CompositePodGroupSchedulingConstraints) Unmarshal(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Spreading = append(m.Spreading, TopologySpreadingConstraint{})
-			if err := m.Spreading[len(m.Spreading)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+			m.Distribution = append(m.Distribution, TopologyDistributionConstraint{})
+			if err := m.Distribution[len(m.Distribution)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -5135,7 +5135,7 @@ func (m *PodGroupSchedulingConstraints) Unmarshal(dAtA []byte) error {
 			iNdEx = postIndex
 		case 2:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Spreading", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Distribution", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -5162,8 +5162,8 @@ func (m *PodGroupSchedulingConstraints) Unmarshal(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Spreading = append(m.Spreading, TopologySpreadingConstraint{})
-			if err := m.Spreading[len(m.Spreading)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+			m.Distribution = append(m.Distribution, TopologyDistributionConstraint{})
+			if err := m.Distribution[len(m.Distribution)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -6259,7 +6259,7 @@ func (m *TopologyConstraint) Unmarshal(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *TopologySpreadingConstraint) Unmarshal(dAtA []byte) error {
+func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -6282,10 +6282,10 @@ func (m *TopologySpreadingConstraint) Unmarshal(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: TopologySpreadingConstraint: wiretype end group for non-group")
+			return fmt.Errorf("proto: TopologyDistributionConstraint: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: TopologySpreadingConstraint: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: TopologyDistributionConstraint: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:

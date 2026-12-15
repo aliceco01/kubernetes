@@ -109,17 +109,17 @@ func init() {
 				{ErrorType: "FieldValueForbidden"},
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.schedulingConstraints.spreading": {
+			"spec.schedulingConstraints.distribution": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.schedulingConstraints.spreading[*].key": {
+			"spec.schedulingConstraints.distribution[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.schedulingConstraints.spreading[*].maxGroupsPerDomain": {
+			"spec.schedulingConstraints.distribution[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.schedulingConstraints.spreading[*].maxPodsPerDomain": {
+			"spec.schedulingConstraints.distribution[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
 			"spec.schedulingConstraints.topology": {

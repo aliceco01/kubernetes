@@ -45,7 +45,7 @@ spec:
     resourceClaimName: resourceClaimNameValue
     resourceClaimTemplateName: resourceClaimTemplateNameValue
   schedulingConstraints:
-    spreading:
+    distribution:
     - groupSelector:
         matchExpressions:
         - key: keyValue
