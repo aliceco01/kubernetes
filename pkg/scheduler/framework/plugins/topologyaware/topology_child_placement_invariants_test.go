@@ -265,3 +265,123 @@ func TestChildPlacementInvariant_OnlySiblingsOfTheSameParentCount(t *testing.T) 
 		t.Errorf("a pod of another tree must not hold a domain (-want,+got):\n%s", diff)
 	}
 }
+
+// Invariant I5: a pod group that has pods and no object the scheduler has seen counts
+// against the child limit of every parent in its namespace. Its parent is not known, so
+// leaving it out could put two children of one parent in a domain. The count is a bound from
+// above: a child limit is never exceeded because of it, and a domain can stay closed to
+// parents the group never belonged to.
+func TestChildPlacementInvariant_UnobservedGroupCountsUnderEveryParent(t *testing.T) {
+	c, tCtx := newChildPlacementCache(t, true)
+	c.addComposite(compositeWithConstraints("p1", "", childrenConstraint("rack", 1)))
+	c.addComposite(compositeWithConstraints("p2", "", childrenConstraint("rack", 1)))
+	c.addComposite(compositeWithConstraints("unlimited", ""))
+	a := childPodGroup("a", "p1")
+	b := childPodGroup("b", "p2")
+	free := childPodGroup("free", "unlimited", selfConstraint("rack"))
+	c.addPodGroup(a)
+	c.addPodGroup(b)
+	c.addPodGroup(free)
+	// The pod is all the scheduler has of the group it names.
+	c.bindPod("gone-0", "gone", "n1")
+
+	withoutR1 := map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
+	all := map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
+	for name, tt := range map[string]struct {
+		target *schedulingv1beta1.PodGroup
+		want   map[string][]string
+	}{
+		"child of p1":                     {target: a, want: withoutR1},
+		"child of p2":                     {target: b, want: withoutR1},
+		"child of a parent without limit": {target: free, want: all},
+	} {
+		got, status := c.generate(tCtx, makePodGroupInfoFromPG(tt.target))
+		if !status.IsSuccess() {
+			t.Fatalf("%s: unexpected status: %v", name, status.AsError())
+		}
+		if diff := diffPlacements(tt.want, got); diff != "" {
+			t.Errorf("%s: unexpected placements (-want,+got):\n%s", name, diff)
+		}
+	}
+}
+
+// Invariant I6: an unobserved pod group stops counting against the parents it is not a child
+// of when its object is seen again, and against every parent when its last pod is gone.
+// Until then a group that needs the domain waits.
+func TestChildPlacementInvariant_UnobservedGroupStopsCounting(t *testing.T) {
+	withoutR1 := map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
+	all := map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
+	tests := map[string]struct {
+		// recover is what happens to the unobserved group "gone", which has pod on n1.
+		recover        func(c *childPlacementCache, pod *v1.Pod)
+		wantP1, wantP2 map[string][]string
+	}{
+		"nothing happens: the rack stays closed to both parents": {
+			recover: func(*childPlacementCache, *v1.Pod) {},
+			wantP1:  withoutR1,
+			wantP2:  withoutR1,
+		},
+		"its last pod is deleted": {
+			recover: func(c *childPlacementCache, pod *v1.Pod) {
+				if err := c.cache.RemovePod(c.logger, pod); err != nil {
+					c.t.Fatal(err)
+				}
+			},
+			wantP1: all,
+			wantP2: all,
+		},
+		"its object is seen as a child of p1": {
+			recover: func(c *childPlacementCache, _ *v1.Pod) { c.addPodGroup(childPodGroup("gone", "p1")) },
+			wantP1:  withoutR1,
+			wantP2:  all,
+		},
+		"its object is seen without a parent": {
+			recover: func(c *childPlacementCache, _ *v1.Pod) { c.addPodGroup(rootPodGroup("gone", "")) },
+			wantP1:  all,
+			wantP2:  all,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			c, tCtx := newChildPlacementCache(t, true)
+			c.addComposite(compositeWithConstraints("p1", "", childrenConstraint("rack", 1)))
+			c.addComposite(compositeWithConstraints("p2", "", childrenConstraint("rack", 1)))
+			a := childPodGroup("a", "p1")
+			b := childPodGroup("b", "p2")
+			c.addPodGroup(a)
+			c.addPodGroup(b)
+			pod := c.bindPod("gone-0", "gone", "n1")
+			tt.recover(c, pod)
+
+			for target, want := range map[*schedulingv1beta1.PodGroup]map[string][]string{a: tt.wantP1, b: tt.wantP2} {
+				got, status := c.generate(tCtx, makePodGroupInfoFromPG(target))
+				if !status.IsSuccess() {
+					t.Fatalf("%s: unexpected status: %v", target.Name, status.AsError())
+				}
+				if diff := diffPlacements(want, got); diff != "" {
+					t.Errorf("%s: unexpected placements (-want,+got):\n%s", target.Name, diff)
+				}
+			}
+		})
+	}
+}
+
+// Invariant I7: unobserved pod groups in every domain leave a child with no placement.
+// The group is rejected and not placed over the limit.
+func TestChildPlacementInvariant_UnobservedGroupsInEveryDomain(t *testing.T) {
+	c, tCtx := newChildPlacementCache(t, true)
+	c.addComposite(compositeWithConstraints("p1", "", childrenConstraint("rack", 1)))
+	a := childPodGroup("a", "p1")
+	c.addPodGroup(a)
+	for i, node := range []string{"n1", "n2", "n3", "n4"} {
+		name := "gone-" + string(rune('a'+i))
+		c.bindPod(name+"-0", name, node)
+	}
+	got, status := c.generate(tCtx, makePodGroupInfoFromPG(a))
+	if !status.IsSuccess() {
+		t.Fatalf("unexpected status: %v", status.AsError())
+	}
+	if len(got) != 0 {
+		t.Errorf("expected no placement, got %v", got)
+	}
+}

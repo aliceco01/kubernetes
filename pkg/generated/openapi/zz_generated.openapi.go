@@ -58979,7 +58979,7 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 				Properties: map[string]spec.Schema{
 					"type": {
 						SchemaProps: spec.SchemaProps{
-							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
 							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
@@ -58996,7 +58996,7 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -60494,7 +60494,7 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref comm
 				Properties: map[string]spec.Schema{
 					"type": {
 						SchemaProps: spec.SchemaProps{
-							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
 							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
@@ -60511,7 +60511,7 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref comm
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},

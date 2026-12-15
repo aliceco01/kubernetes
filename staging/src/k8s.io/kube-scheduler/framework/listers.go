@@ -102,6 +102,9 @@ type PodGroupStateLister interface {
 	// ListUnobserved returns the states of the pod groups in the namespace that have pods
 	// while the scheduler has not seen their PodGroup object since it started. Such a group
 	// was deleted before the scheduler started, so its place in a hierarchy is not known.
+	// A plugin that limits the children of a parent counts it under every parent of the
+	// namespace: the limit is never exceeded, and a domain can stay closed to a parent the
+	// group was not a child of until the pods are gone or the object is seen again.
 	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
 	ListUnobserved(namespace string) []PodGroupState
 	// ListWithoutObject returns the keys of the pod groups in the namespace that have state

@@ -34,6 +34,8 @@ type TopologyDistributionConstraintApplyConfiguration struct {
 	// this CompositePodGroup (ChildGroups), this group and the groups selected by
 	// groupSelector (PeerGroups), or the pods of this PodGroup (Pods).
 	// ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
+	// kube-scheduler does not schedule a group while it, or a CompositePodGroup above it,
+	// has a constraint of a type that kube-scheduler does not know.
 	Type *schedulingv1beta1.TopologyDistributionType `json:"type,omitempty"`
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
@@ -43,6 +45,9 @@ type TopologyDistributionConstraintApplyConfiguration struct {
 	// domain of key.
 	// With type ChildGroups each child is placed in a single domain of key, and 1 places
 	// each child in a domain of its own.
+	// A PodGroup that was deleted while kube-scheduler was not running, and still has
+	// pods, counts as a child of every CompositePodGroup in its namespace until its pods
+	// are gone.
 	// With type PeerGroups this group is placed in a single domain of key.
 	// Required when type is ChildGroups or PeerGroups, forbidden otherwise.
 	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty"`
