@@ -741,11 +741,10 @@ type TopologyConstraint struct {
 // same domain of a node label. The Type field selects what is counted and which of the
 // other fields must be set.
 type TopologyDistributionConstraint struct {
-	// Type selects what the constraint counts in a domain of Key.
-	// - "ChildGroups" counts the direct children of this CompositePodGroup.
-	//   Only valid on a CompositePodGroup.
-	// - "PeerGroups" counts this group and the groups selected by GroupSelector.
-	// - "Pods" counts the pods of this PodGroup. Only valid on a PodGroup.
+	// Type selects what the constraint counts in a domain of Key: the direct children of
+	// this CompositePodGroup (ChildGroups), this group and the groups selected by
+	// GroupSelector (PeerGroups), or the pods of this PodGroup (Pods).
+	// ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
 	//
 	// +required
 	Type TopologyDistributionType

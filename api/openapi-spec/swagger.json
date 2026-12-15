@@ -20840,7 +20840,7 @@
           "type": "integer"
         },
         "type": {
-          "description": "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.",
+          "description": "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.",
           "type": "string"
         }
       },
@@ -21656,7 +21656,7 @@
           "type": "integer"
         },
         "type": {
-          "description": "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.",
+          "description": "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.",
           "type": "string"
         }
       },

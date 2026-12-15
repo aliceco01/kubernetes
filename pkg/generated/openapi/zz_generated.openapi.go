@@ -58979,7 +58979,7 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 				Properties: map[string]spec.Schema{
 					"type": {
 						SchemaProps: spec.SchemaProps{
-							Description: "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
 							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",
@@ -60494,7 +60494,7 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref comm
 				Properties: map[string]spec.Schema{
 					"type": {
 						SchemaProps: spec.SchemaProps{
-							Description: "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
 							Default:     "",
 							Type:        []string{"string"},
 							Format:      "",

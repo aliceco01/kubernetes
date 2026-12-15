@@ -30,11 +30,10 @@ import (
 // same domain of a node label. The type field selects what is counted and which of the
 // other fields must be set.
 type TopologyDistributionConstraintApplyConfiguration struct {
-	// type selects what the constraint counts in a domain of key.
-	// - "ChildGroups" counts the direct children of this CompositePodGroup.
-	// Only valid on a CompositePodGroup.
-	// - "PeerGroups" counts this group and the groups selected by groupSelector.
-	// - "Pods" counts the pods of this PodGroup. Only valid on a PodGroup.
+	// type selects what the constraint counts in a domain of key: the direct children of
+	// this CompositePodGroup (ChildGroups), this group and the groups selected by
+	// groupSelector (PeerGroups), or the pods of this PodGroup (Pods).
+	// ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
 	Type *schedulingv1alpha3.TopologyDistributionType `json:"type,omitempty"`
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
