@@ -178,15 +178,15 @@ func dropDisabledPodGroupFields(podGroup, oldPodGroup *scheduling.PodGroup) {
 
 func dropDisabledPodGroupSpecFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
 	dropDisabledSchedulingConstraintsFields(podGroupSpec, oldPodGroupSpec)
-	dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec)
+	dropDisabledPodGroupTopologyDistributionFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledDRAWorkloadResourceClaimsFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledParentCompositePodGroupNameField(podGroupSpec, oldPodGroupSpec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the PodGroup when the
-// TopologyChildPlacement feature gate is disabled and the old object did not use them.
-func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldPodGroupSpec) {
+// dropDisabledPodGroupTopologyDistributionFields removes the distribution constraints of the PodGroup when the
+// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTopologyDistributionFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTopologyDistributionInUse(oldPodGroupSpec) {
 		return
 	}
 	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
@@ -195,7 +195,7 @@ func dropDisabledTopologyChildPlacementFields(podGroupSpec, oldPodGroupSpec *sch
 	podGroupSpec.SchedulingConstraints.Distribution = nil
 }
 
-func topologyChildPlacementInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
+func podGroupTopologyDistributionInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
 	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.Distribution) > 0
 }
 

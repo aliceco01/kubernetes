@@ -44,7 +44,7 @@ func withChildrenConstraint(cpg *schedulingv1beta1.CompositePodGroup, key string
 	return cpg
 }
 
-func TestCPGTopologyChildPlacement(t *testing.T) {
+func TestCPGPodGroupTopologyDistribution(t *testing.T) {
 	tests := []struct {
 		scenario
 		gateEnabled bool
@@ -409,7 +409,7 @@ func TestCPGTopologyChildPlacement(t *testing.T) {
 				features.CompositePodGroup:               true,
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.TopologyChildPlacement:          tt.gateEnabled,
+				features.PodGroupTopologyDistribution:    tt.gateEnabled,
 			})
 			testCtx := schedulerutils.InitTestSchedulerWithNS(t, "cpg-child-placement",
 				scheduler.WithPodMaxBackoffSeconds(0),

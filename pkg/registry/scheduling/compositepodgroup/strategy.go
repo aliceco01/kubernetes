@@ -65,7 +65,7 @@ func (*compositePodGroupStrategy) PrepareForCreate(ctx context.Context, obj runt
 	cpg := obj.(*scheduling.CompositePodGroup)
 	// Status must not be set by user on create.
 	cpg.Status = scheduling.CompositePodGroupStatus{}
-	dropDisabledTopologyChildPlacementFields(&cpg.Spec, nil)
+	dropDisabledPodGroupTopologyDistributionFields(&cpg.Spec, nil)
 }
 
 func (*compositePodGroupStrategy) Validate(ctx context.Context, obj runtime.Object) field.ErrorList {
@@ -95,13 +95,13 @@ func (*compositePodGroupStrategy) PrepareForUpdate(ctx context.Context, obj, old
 	newCPG := obj.(*scheduling.CompositePodGroup)
 	oldCPG := old.(*scheduling.CompositePodGroup)
 	newCPG.Status = oldCPG.Status
-	dropDisabledTopologyChildPlacementFields(&newCPG.Spec, &oldCPG.Spec)
+	dropDisabledPodGroupTopologyDistributionFields(&newCPG.Spec, &oldCPG.Spec)
 }
 
-// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the CompositePodGroup when the
-// TopologyChildPlacement feature gate is disabled and the old object did not use them.
-func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldSpec) {
+// dropDisabledPodGroupTopologyDistributionFields removes the distribution constraints of the CompositePodGroup when the
+// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTopologyDistributionFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTopologyDistributionInUse(oldSpec) {
 		return
 	}
 	if spec == nil || spec.SchedulingConstraints == nil {
@@ -110,7 +110,7 @@ func dropDisabledTopologyChildPlacementFields(spec, oldSpec *scheduling.Composit
 	spec.SchedulingConstraints.Distribution = nil
 }
 
-func topologyChildPlacementInUse(spec *scheduling.CompositePodGroupSpec) bool {
+func podGroupTopologyDistributionInUse(spec *scheduling.CompositePodGroupSpec) bool {
 	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.Distribution) > 0
 }
 

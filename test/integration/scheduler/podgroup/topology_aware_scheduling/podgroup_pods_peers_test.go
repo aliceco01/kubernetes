@@ -296,7 +296,7 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 				features.CompositePodGroup:               true,
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.TopologyChildPlacement:          tt.gateEnabled,
+				features.PodGroupTopologyDistribution:    tt.gateEnabled,
 			}
 			for gate, enabled := range tt.featureGates {
 				gates[gate] = enabled
@@ -358,7 +358,7 @@ func testPodLimitWithOpportunisticBatching(t *testing.T, batching bool) {
 		features.CompositePodGroup:               true,
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
-		features.TopologyChildPlacement:          true,
+		features.PodGroupTopologyDistribution:    true,
 		features.OpportunisticBatching:           batching,
 	})
 	// PodTopologySpread does not sign pods while it has default constraints.

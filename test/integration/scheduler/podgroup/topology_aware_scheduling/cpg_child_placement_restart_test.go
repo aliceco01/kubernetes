@@ -39,7 +39,7 @@ func TestCPGChildPlacementAfterSchedulerRestart(t *testing.T) {
 		features.CompositePodGroup:               true,
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
-		features.TopologyChildPlacement:          true,
+		features.PodGroupTopologyDistribution:    true,
 	})
 	serverCtx := testutils.InitTestAPIServer(t, "cpg-restart", nil)
 	ns := serverCtx.Namespace()

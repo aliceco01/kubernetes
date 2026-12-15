@@ -90,7 +90,7 @@ type podsConstraintSignature struct {
 // can only fill domains, so the cached nodes include every feasible one, and Filter runs on
 // the hinted node with the current counts before the hint is used.
 func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
-	if !pl.enableTopologyChildPlacement || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
+	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, nil
 	}
 	name := *pod.Spec.SchedulingGroup.PodGroupName
@@ -117,7 +117,7 @@ func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.Sign
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain
 // when the group has a pod limit.
 func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, pod *v1.Pod, _ []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
-	if !pl.enableTopologyChildPlacement || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
+	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, fwk.NewStatus(fwk.Skip)
 	}
 	lister := pl.handle.SnapshotSharedLister()

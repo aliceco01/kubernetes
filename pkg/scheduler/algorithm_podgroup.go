@@ -694,9 +694,9 @@ func (p *PodGroupSchedulingAlgorithm) evaluateCompositePlacement(ctx context.Con
 // placementGenerationStatus wraps a rejection from PlacementGenerate plugins in a podGroupFitError,
 // so the group's pods are handled as unschedulable with the rejecting plugin recorded, instead of
 // as a scheduling error. Errors are returned unchanged, and so is every status while the
-// TopologyChildPlacement feature gate is disabled.
+// PodGroupTopologyDistribution feature gate is disabled.
 func placementGenerationStatus(status *fwk.Status) *fwk.Status {
-	if !utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || !status.IsRejected() {
+	if !utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || !status.IsRejected() {
 		return status
 	}
 	return fwk.NewStatus(status.Code()).WithError(newPodGroupPlacementFitError(status, 0))
@@ -753,7 +753,7 @@ func (p *PodGroupSchedulingAlgorithm) numFeasiblePlacementsToFind(percentageOfPl
 			// Placements may overlap or omit cluster nodes, so use their summed node count.
 			numAllNodes += len(placement.Nodes)
 		}
-		if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) {
+		if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) {
 			// A generator that leaves out placements, such as domains already full of siblings,
 			// would otherwise raise the percentage. Scale by the scope it generated them from.
 			numAllNodes = max(numAllNodes, numScopeNodes)

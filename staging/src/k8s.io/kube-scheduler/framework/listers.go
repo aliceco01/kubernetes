@@ -102,7 +102,7 @@ type PodGroupStateLister interface {
 	// ListUnobserved returns the states of the pod groups in the namespace that have pods
 	// while the scheduler has not seen their PodGroup object since it started. Such a group
 	// was deleted before the scheduler started, so its place in a hierarchy is not known.
-	// It is always empty unless the TopologyChildPlacement feature gate is enabled.
+	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
 	ListUnobserved(namespace string) []PodGroupState
 }
 
@@ -261,7 +261,7 @@ type CompositePodGroupState interface {
 	GetChildren() []EntityKey
 	// GetDetachedChildren returns the keys of former child groups whose API object was deleted
 	// while the scheduler still tracks pods for them, for example pods that are terminating.
-	// It is always empty unless the TopologyChildPlacement feature gate is enabled.
+	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
 	GetDetachedChildren() []EntityKey
 }
 

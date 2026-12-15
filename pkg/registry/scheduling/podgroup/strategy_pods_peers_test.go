@@ -77,9 +77,9 @@ func TestPodsAndPeersConstraints(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.TopologyChildPlacement:          tc.gate,
+				features.PodGroupTopologyDistribution:    tc.gate,
 			})
-			dropDisabledTopologyChildPlacementFields(tc.obj, tc.old)
+			dropDisabledPodGroupTopologyDistributionFields(tc.obj, tc.old)
 			if diff := cmp.Diff(tc.expected, tc.obj); diff != "" {
 				t.Errorf("unexpected spec (-want,+got):\n%s", diff)
 			}

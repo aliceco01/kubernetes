@@ -1516,7 +1516,7 @@ func TestCPGTopologyAwareScheduling(t *testing.T) {
 		},
 		{
 			name:         "parent CPG allows one child per rack; a child waits for a free rack although the rack of its sibling has room for it",
-			featureGates: featuregatetesting.FeatureOverrides{features.TopologyChildPlacement: true},
+			featureGates: featuregatetesting.FeatureOverrides{features.PodGroupTopologyDistribution: true},
 			steps: []stepsframework.Step{
 				{
 					Name:        "Create rack-1, the only rack, with 4 CPU",

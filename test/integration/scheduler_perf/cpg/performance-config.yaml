@@ -1088,7 +1088,7 @@
     GenericWorkload: true
     TopologyAwareWorkloadScheduling: true
     CompositePodGroup: true
-    TopologyChildPlacement: true
+    PodGroupTopologyDistribution: true
   workloadTemplate:
   - opcode: createNodes
     countParam: $initNodes
@@ -1178,7 +1178,7 @@
     GenericWorkload: true
     TopologyAwareWorkloadScheduling: true
     CompositePodGroup: true
-    TopologyChildPlacement: true
+    PodGroupTopologyDistribution: true
   workloadTemplate:
   - opcode: createNodes
     countParam: $initNodes
@@ -1449,7 +1449,7 @@
   featureGates:
     GenericWorkload: true
     TopologyAwareWorkloadScheduling: true
-    TopologyChildPlacement: true
+    PodGroupTopologyDistribution: true
   workloadTemplate:
   - opcode: createNodes
     countParam: $initNodes
@@ -1591,7 +1591,7 @@
   featureGates:
     GenericWorkload: true
     TopologyAwareWorkloadScheduling: true
-    TopologyChildPlacement: true
+    PodGroupTopologyDistribution: true
   workloadTemplate:
   - opcode: createNodes
     countParam: $initNodes

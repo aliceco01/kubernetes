@@ -222,7 +222,7 @@ func TestGeneratePlacementsChildLimit(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.TopologyChildPlacement:          !tt.disableGate,
+				features.PodGroupTopologyDistribution:    !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 
@@ -304,13 +304,13 @@ const initialChildTestPlacement = "parent-placement"
 
 func TestEventsToRegister(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		t.Run(fmt.Sprintf("TopologyChildPlacement=%v", enabled), func(t *testing.T) {
+		t.Run(fmt.Sprintf("PodGroupTopologyDistribution=%v", enabled), func(t *testing.T) {
 			_, tCtx := ktesting.NewTestContext(t)
 			fh, err := runtime.NewFramework(tCtx, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			pl, err := New(tCtx, nil, fh, feature.Features{EnableTopologyChildPlacement: enabled})
+			pl, err := New(tCtx, nil, fh, feature.Features{EnablePodGroupTopologyDistribution: enabled})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -354,7 +354,7 @@ func TestIsSchedulableAfterAssignedPodDeleted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logger, _ := ktesting.NewTestContext(t)
-			pl := &TopologyPlacement{enableTopologyChildPlacement: true}
+			pl := &TopologyPlacement{enablePodGroupTopologyDistribution: true}
 			got, err := pl.isSchedulableAfterAssignedPodDeleted(logger, pending, tt.deleted, nil)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("unexpected error: %v", err)

@@ -202,7 +202,7 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.TopologyChildPlacement:          !tt.disableGate,
+				features.PodGroupTopologyDistribution:    !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 			snapshot := peerTestSnapshot(t, tt.podGroups, tt.compositePodGroups, tt.placedPods, tt.assumedPods)
@@ -338,7 +338,7 @@ func TestPodDomainLimit(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.TopologyChildPlacement:          !tt.disableGate,
+				features.PodGroupTopologyDistribution:    !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 			snapshot := peerTestSnapshot(t, tt.podGroups, nil, tt.placedPods, tt.assumedPods)
@@ -388,7 +388,7 @@ func TestPodDomainLimitAddRemovePod(t *testing.T) {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.TopologyChildPlacement:          true,
+		features.PodGroupTopologyDistribution:    true,
 	})
 	_, tCtx := ktesting.NewTestContext(t)
 	podGroups := []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", podsConstraintFor("rack", 1)), rootPodGroup("b", "")}
@@ -475,7 +475,7 @@ func TestSignPod(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.TopologyChildPlacement:          !tt.disableGate,
+				features.PodGroupTopologyDistribution:    !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 			podGroups := []*schedulingv1beta1.PodGroup{rootPodGroup("plain", "", selfConstraint("rack")), rootPodGroup("limited", "", podsConstraintFor("rack", 1)), rootPodGroup("limited-2", "", podsConstraintFor("rack", 1))}

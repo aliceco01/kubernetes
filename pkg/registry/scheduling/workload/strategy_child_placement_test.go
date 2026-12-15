@@ -28,7 +28,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func TestDropDisabledTopologyChildPlacementTemplateFields(t *testing.T) {
+func TestDropDisabledPodGroupTopologyDistributionTemplateFields(t *testing.T) {
 	childLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
 	// The workload has a root template and a nested one, both with a topology constraint
 	// and the given distribution constraints.
@@ -79,7 +79,7 @@ func TestDropDisabledTopologyChildPlacementTemplateFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.CompositePodGroup:               true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.TopologyChildPlacement:          tc.gate,
+				features.PodGroupTopologyDistribution:    tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			dropDisabledWorkloadFields(obj, tc.old)

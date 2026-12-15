@@ -136,15 +136,15 @@ func dropDisabledPodGroupTemplatesFields(templates, oldTemplates []scheduling.Po
 		}
 		template := &templates[i]
 		dropDisabledSchedulingConstraintsFields(template, oldTemplate)
-		dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTemplate)
+		dropDisabledPodGroupTemplateTopologyDistributionFields(template, oldTemplate)
 		dropDisabledDRAWorkloadResourceClaimsFields(template, oldTemplate)
 	}
 }
 
-// dropDisabledPodGroupTemplateTopologyChildPlacementFields removes the distribution constraints of the PodGroupTemplate when the
-// TopologyChildPlacement feature gate is disabled and the old object did not use them.
-func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTemplate *scheduling.PodGroupTemplate) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || podGroupTemplateTopologyChildPlacementInUse(oldTemplate) {
+// dropDisabledPodGroupTemplateTopologyDistributionFields removes the distribution constraints of the PodGroupTemplate when the
+// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTemplateTopologyDistributionFields(template, oldTemplate *scheduling.PodGroupTemplate) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTemplateTopologyDistributionInUse(oldTemplate) {
 		return
 	}
 	if template == nil || template.SchedulingConstraints == nil {
@@ -153,7 +153,7 @@ func dropDisabledPodGroupTemplateTopologyChildPlacementFields(template, oldTempl
 	template.SchedulingConstraints.Distribution = nil
 }
 
-func podGroupTemplateTopologyChildPlacementInUse(template *scheduling.PodGroupTemplate) bool {
+func podGroupTemplateTopologyDistributionInUse(template *scheduling.PodGroupTemplate) bool {
 	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Distribution) > 0
 }
 
@@ -177,7 +177,7 @@ func dropDisabledCompositePodGroupTemplatesFields(templates, oldTemplates []sche
 			}
 		}
 		dropDisabledCompositePodGroupTemplatesFields(cpgTemplates, oldCpgTemplates)
-		dropDisabledTopologyChildPlacementFields(template, oldTemplate)
+		dropDisabledPodGroupTopologyDistributionFields(template, oldTemplate)
 
 		var pgTemplates, oldPgTemplates []scheduling.PodGroupTemplate
 		pgTemplates = template.PodGroupTemplates
@@ -206,10 +206,10 @@ func dropDisabledDRAWorkloadResourceClaimsFields(template, oldTemplate *scheduli
 	template.ResourceClaims = nil
 }
 
-// dropDisabledTopologyChildPlacementFields removes the distribution constraints of the CompositePodGroupTemplate when the
-// TopologyChildPlacement feature gate is disabled and the old object did not use them.
-func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.CompositePodGroupTemplate) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.TopologyChildPlacement) || topologyChildPlacementInUse(oldTemplate) {
+// dropDisabledPodGroupTopologyDistributionFields removes the distribution constraints of the CompositePodGroupTemplate when the
+// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTopologyDistributionFields(template, oldTemplate *scheduling.CompositePodGroupTemplate) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTopologyDistributionInUse(oldTemplate) {
 		return
 	}
 	if template == nil || template.SchedulingConstraints == nil {
@@ -218,7 +218,7 @@ func dropDisabledTopologyChildPlacementFields(template, oldTemplate *scheduling.
 	template.SchedulingConstraints.Distribution = nil
 }
 
-func topologyChildPlacementInUse(template *scheduling.CompositePodGroupTemplate) bool {
+func podGroupTopologyDistributionInUse(template *scheduling.CompositePodGroupTemplate) bool {
 	return template != nil && template.SchedulingConstraints != nil && len(template.SchedulingConstraints.Distribution) > 0
 }
 

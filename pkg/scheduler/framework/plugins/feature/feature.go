@@ -61,7 +61,7 @@ type Features struct {
 	EnableInterPodAffinityHostnameFastPath             bool
 	EnableCompositePodGroup                            bool
 	EnableSchedulerPreQueueingHints                    bool
-	EnableTopologyChildPlacement                       bool
+	EnablePodGroupTopologyDistribution                 bool
 }
 
 // NewSchedulerFeaturesFromGates copies the current state of the feature gates into the struct.
@@ -101,7 +101,7 @@ func NewSchedulerFeaturesFromGates(featureGate featuregate.FeatureGate) Features
 		EnableTopologyAwareWorkloadScheduling:              featureGate.Enabled(features.TopologyAwareWorkloadScheduling),
 		EnableDRANodeAllocatableResources:                  featureGate.Enabled(features.DRANodeAllocatableResources),
 		EnableCompositePodGroup:                            featureGate.Enabled(features.CompositePodGroup),
-		EnableTopologyChildPlacement:                       featureGate.Enabled(features.TopologyChildPlacement),
+		EnablePodGroupTopologyDistribution:                 featureGate.Enabled(features.PodGroupTopologyDistribution),
 		EnableInterPodAffinityHostnameFastPath:             featureGate.Enabled(features.InterPodAffinityHostnameFastPath),
 		EnableSchedulerPreQueueingHints:                    featureGate.Enabled(features.SchedulerPreQueueingHints),
 	}

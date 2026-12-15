@@ -40,8 +40,8 @@ const (
 
 // TopologyPlacement is a plugin that generates placements for a pod group based on its topology constraints.
 type TopologyPlacement struct {
-	handle                       fwk.Handle
-	enableTopologyChildPlacement bool
+	handle                             fwk.Handle
+	enablePodGroupTopologyDistribution bool
 }
 
 var _ fwk.PlacementGeneratePlugin = &TopologyPlacement{}
@@ -50,8 +50,8 @@ var _ fwk.EnqueueExtensions = &TopologyPlacement{}
 // New initializes a new plugin and returns it.
 func New(_ context.Context, _ runtime.Object, fh fwk.Handle, fts feature.Features) (*TopologyPlacement, error) {
 	return &TopologyPlacement{
-		handle:                       fh,
-		enableTopologyChildPlacement: fts.EnableTopologyChildPlacement,
+		handle:                             fh,
+		enablePodGroupTopologyDistribution: fts.EnablePodGroupTopologyDistribution,
 	}, nil
 }
 
@@ -66,7 +66,7 @@ func (pl *TopologyPlacement) EventsToRegister(_ context.Context) ([]fwk.ClusterE
 	events := []fwk.ClusterEventWithHint{
 		{Event: fwk.ClusterEvent{Resource: fwk.Node, ActionType: fwk.Add | fwk.UpdateNodeLabel}},
 	}
-	if pl.enableTopologyChildPlacement {
+	if pl.enablePodGroupTopologyDistribution {
 		events = append(events, fwk.ClusterEventWithHint{
 			Event:          fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete},
 			QueueingHintFn: pl.isSchedulableAfterAssignedPodDeleted,
@@ -114,7 +114,7 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 
 	var childConstraint, peerConstraint *childPlacementConstraint
 	var blockedDomains map[string]sets.Set[string]
-	if pl.enableTopologyChildPlacement {
+	if pl.enablePodGroupTopologyDistribution {
 		var err error
 		childConstraint, err = pl.getChildPlacementConstraint(podGroup)
 		if err != nil {

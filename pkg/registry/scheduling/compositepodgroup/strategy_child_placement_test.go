@@ -42,7 +42,7 @@ func withConstraints(topologyKey string, distribution ...scheduling.TopologyDist
 	return result
 }
 
-func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
+func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 	ctx := genericapirequest.NewDefaultContext()
 	tests := map[string]struct {
 		gate     bool
@@ -76,7 +76,7 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.CompositePodGroup:               true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.TopologyChildPlacement:          tc.gate,
+				features.PodGroupTopologyDistribution:    tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			strategy := NewStrategy()

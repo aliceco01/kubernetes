@@ -933,6 +933,13 @@ const (
 	// includes its name in the Job failure condition message.
 	PodFailurePolicyName featuregate.Feature = "PodFailurePolicyName"
 
+	// owner: @aliceco01
+	// kep: https://kep.k8s.io/6545
+	//
+	// Enables the distribution list on PodGroup and CompositePodGroup scheduling constraints,
+	// limiting how many groups or pods the scheduler places in one topology domain.
+	PodGroupTopologyDistribution featuregate.Feature = "PodGroupTopologyDistribution"
+
 	// owner: @KevinTMtz
 	// kep: https://kep.k8s.io/5526
 	//
@@ -1234,13 +1241,6 @@ const (
 	// Enables topology-aware workload scheduling feature in kube-scheduler and related PodGroup API fields.
 	// When enabled, scheduler will try various placements for a pod group and pick the best one.
 	TopologyAwareWorkloadScheduling featuregate.Feature = "TopologyAwareWorkloadScheduling"
-
-	// owner: @aliceco01
-	// kep: https://kep.k8s.io/6545
-	//
-	// Enables scope and maxGroupsPerDomain on CompositePodGroup topology constraints,
-	// limiting how many child groups the scheduler places in one topology domain.
-	TopologyChildPlacement featuregate.Feature = "TopologyChildPlacement"
 
 	// owner: @PiotrProkop
 	// kep: https://kep.k8s.io/3545
@@ -1997,6 +1997,11 @@ var defaultVersionedKubernetesFeatureGates = map[featuregate.Feature]featuregate
 		{Version: version.MustParse("1.38"), Default: false, PreRelease: featuregate.Alpha},
 	},
 
+	// TODO: move to 1.39 once the binary version on master is bumped.
+	PodGroupTopologyDistribution: {
+		{Version: version.MustParse("1.38"), Default: false, PreRelease: featuregate.Alpha},
+	},
+
 	PodLevelResourceManagers: {
 		{Version: version.MustParse("1.36"), Default: false, PreRelease: featuregate.Alpha},
 		{Version: version.MustParse("1.37"), Default: false, PreRelease: featuregate.Beta},
@@ -2221,11 +2226,6 @@ var defaultVersionedKubernetesFeatureGates = map[featuregate.Feature]featuregate
 	TopologyAwareWorkloadScheduling: {
 		{Version: version.MustParse("1.36"), Default: false, PreRelease: featuregate.Alpha},
 		{Version: version.MustParse("1.38"), Default: false, PreRelease: featuregate.Beta},
-	},
-
-	// TODO: move to 1.39 once the binary version on master is bumped.
-	TopologyChildPlacement: {
-		{Version: version.MustParse("1.38"), Default: false, PreRelease: featuregate.Alpha},
 	},
 
 	TopologyManagerPolicyAlphaOptions: {
@@ -2808,6 +2808,9 @@ var defaultKubernetesFeatureGateDependencies = map[featuregate.Feature][]feature
 
 	PodFailurePolicyName: {},
 
+	// Constraints on a PodGroup work without CompositePodGroup.
+	PodGroupTopologyDistribution: {TopologyAwareWorkloadScheduling},
+
 	PodLevelResourceManagers: {PodLevelResources},
 
 	PodLevelResources: {},
@@ -2900,9 +2903,6 @@ var defaultKubernetesFeatureGateDependencies = map[featuregate.Feature][]feature
 	TaintTolerationComparisonOperators: {},
 
 	TopologyAwareWorkloadScheduling: {GenericWorkload},
-
-	// Constraints on a PodGroup work without CompositePodGroup.
-	TopologyChildPlacement: {TopologyAwareWorkloadScheduling},
 
 	TopologyManagerPolicyAlphaOptions: {},
 

@@ -28,7 +28,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
+func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 	// Validation rejects a child limit on a PodGroup, but with the gate off it must be dropped before that.
 	rackChildLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
 	podGroupWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
@@ -72,7 +72,7 @@ func TestDropDisabledTopologyChildPlacementFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               tc.gate,
-				features.TopologyChildPlacement:          tc.gate,
+				features.PodGroupTopologyDistribution:    tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			dropDisabledPodGroupFields(obj, tc.old)

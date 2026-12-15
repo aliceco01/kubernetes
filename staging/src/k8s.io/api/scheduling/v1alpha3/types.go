@@ -773,9 +773,9 @@ type PodGroupSchedulingConstraints struct {
 
 	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a pod limit and a peer limit.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
 	//
-	// +featureGate=TopologyChildPlacement
+	// +featureGate=PodGroupTopologyDistribution
 	// +optional
 	// +k8s:optional
 	// +k8s:maxItems=2
@@ -1226,9 +1226,9 @@ type CompositePodGroupSchedulingConstraints struct {
 
 	// distribution limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each form can be specified: a child limit and a peer limit.
-	// This field is only available when the TopologyChildPlacement feature gate is enabled.
+	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
 	//
-	// +featureGate=TopologyChildPlacement
+	// +featureGate=PodGroupTopologyDistribution
 	// +optional
 	// +k8s:optional
 	// +k8s:maxItems=2

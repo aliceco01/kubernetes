@@ -28,7 +28,7 @@ func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionCons
 	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
-func TestValidateTopologyChildPlacement(t *testing.T) {
+func TestValidatePodGroupTopologyDistribution(t *testing.T) {
 	path := field.NewPath("spec", "schedulingConstraints", "distribution")
 	zone := []scheduling.TopologyConstraint{{Key: "zone"}}
 
