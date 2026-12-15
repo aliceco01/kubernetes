@@ -17,6 +17,7 @@ limitations under the License.
 package v1beta1_test
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -101,5 +102,37 @@ func TestDistributionRoundTrip(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// The protobuf field numbers of key, maxGroupsPerDomain, maxPodsPerDomain and groupSelector
+// are the ones they had before the type field was added, so bytes written without a type
+// still decode into the same fields.
+func TestDistributionConstraintProtobufFieldNumbers(t *testing.T) {
+	data := []byte{
+		0x0a, 0x04, 'r', 'a', 'c', 'k', // field 1, key
+		0x10, 0x02, // field 2, maxGroupsPerDomain
+		0x18, 0x03, // field 3, maxPodsPerDomain
+		0x22, 0x00, // field 4, groupSelector, empty
+	}
+	var got v1beta1.TopologyDistributionConstraint
+	if err := got.Unmarshal(data); err != nil {
+		t.Fatal(err)
+	}
+	want := v1beta1.TopologyDistributionConstraint{
+		Key: "rack", MaxGroupsPerDomain: ptr.To[int32](2), MaxPodsPerDomain: ptr.To[int32](3), GroupSelector: &metav1.LabelSelector{},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("unexpected constraint (-want,+got):\n%s", diff)
+	}
+
+	want.Type = v1beta1.TopologyDistributionPeerGroups
+	withType, err := want.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// field 5, type
+	if wantData := append(data, 0x2a, 0x0a, 'P', 'e', 'e', 'r', 'G', 'r', 'o', 'u', 'p', 's'); !bytes.Equal(withType, wantData) {
+		t.Errorf("expected %x, got %x", wantData, withType)
 	}
 }

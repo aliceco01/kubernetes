@@ -889,7 +889,7 @@ message TopologyDistributionConstraint {
   //
   // +required
   // +k8s:required
-  optional string type = 1;
+  optional string type = 5;
 
   // key specifies the key of the node label representing the topology domain.
   // Nodes where this label is missing or has an empty value do not belong to any domain,
@@ -898,7 +898,7 @@ message TopologyDistributionConstraint {
   // +required
   // +k8s:required
   // +k8s:format=k8s-label-key
-  optional string key = 2;
+  optional string key = 1;
 
   // maxGroupsPerDomain is the maximum number of groups that may have pods in the same
   // domain of key.
@@ -910,7 +910,7 @@ message TopologyDistributionConstraint {
   // +optional
   // +k8s:optional
   // +k8s:minimum=1
-  optional int32 maxGroupsPerDomain = 3;
+  optional int32 maxGroupsPerDomain = 2;
 
   // maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
   // the same domain of key. 1 places each pod in a domain of its own.
@@ -919,7 +919,7 @@ message TopologyDistributionConstraint {
   // +optional
   // +k8s:optional
   // +k8s:minimum=1
-  optional int32 maxPodsPerDomain = 4;
+  optional int32 maxPodsPerDomain = 3;
 
   // groupSelector selects the PodGroups and CompositePodGroups in the namespace of
   // this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
@@ -929,7 +929,7 @@ message TopologyDistributionConstraint {
   //
   // +optional
   // +k8s:optional
-  optional .k8s.io.apimachinery.pkg.apis.meta.v1.LabelSelector groupSelector = 5;
+  optional .k8s.io.apimachinery.pkg.apis.meta.v1.LabelSelector groupSelector = 4;
 }
 
 // TypedLocalObjectReference allows to reference typed object inside the same namespace.

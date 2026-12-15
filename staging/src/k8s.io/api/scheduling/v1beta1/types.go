@@ -882,7 +882,7 @@ type TopologyDistributionConstraint struct {
 	//
 	// +required
 	// +k8s:required
-	Type TopologyDistributionType `json:"type" protobuf:"bytes,1,opt,name=type,casttype=TopologyDistributionType"`
+	Type TopologyDistributionType `json:"type" protobuf:"bytes,5,opt,name=type,casttype=TopologyDistributionType"`
 
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
@@ -891,7 +891,7 @@ type TopologyDistributionConstraint struct {
 	// +required
 	// +k8s:required
 	// +k8s:format=k8s-label-key
-	Key string `json:"key" protobuf:"bytes,2,opt,name=key"`
+	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
 
 	// maxGroupsPerDomain is the maximum number of groups that may have pods in the same
 	// domain of key.
@@ -903,7 +903,7 @@ type TopologyDistributionConstraint struct {
 	// +optional
 	// +k8s:optional
 	// +k8s:minimum=1
-	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxGroupsPerDomain"`
+	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,2,opt,name=maxGroupsPerDomain"`
 
 	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
 	// the same domain of key. 1 places each pod in a domain of its own.
@@ -912,7 +912,7 @@ type TopologyDistributionConstraint struct {
 	// +optional
 	// +k8s:optional
 	// +k8s:minimum=1
-	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,4,opt,name=maxPodsPerDomain"`
+	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxPodsPerDomain"`
 
 	// groupSelector selects the PodGroups and CompositePodGroups in the namespace of
 	// this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
@@ -922,7 +922,7 @@ type TopologyDistributionConstraint struct {
 	//
 	// +optional
 	// +k8s:optional
-	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,5,opt,name=groupSelector"`
+	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,4,opt,name=groupSelector"`
 }
 
 // TopologyDistributionType selects what a TopologyDistributionConstraint counts.

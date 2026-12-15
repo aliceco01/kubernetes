@@ -1392,6 +1392,11 @@ func (m *TopologyDistributionConstraint) MarshalToSizedBuffer(dAtA []byte) (int,
 	_ = i
 	var l int
 	_ = l
+	i -= len(m.Type)
+	copy(dAtA[i:], m.Type)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Type)))
+	i--
+	dAtA[i] = 0x2a
 	if m.GroupSelector != nil {
 		{
 			size, err := m.GroupSelector.MarshalToSizedBuffer(dAtA[:i])
@@ -1402,26 +1407,21 @@ func (m *TopologyDistributionConstraint) MarshalToSizedBuffer(dAtA []byte) (int,
 			i = encodeVarintGenerated(dAtA, i, uint64(size))
 		}
 		i--
-		dAtA[i] = 0x2a
+		dAtA[i] = 0x22
 	}
 	if m.MaxPodsPerDomain != nil {
 		i = encodeVarintGenerated(dAtA, i, uint64(*m.MaxPodsPerDomain))
 		i--
-		dAtA[i] = 0x20
+		dAtA[i] = 0x18
 	}
 	if m.MaxGroupsPerDomain != nil {
 		i = encodeVarintGenerated(dAtA, i, uint64(*m.MaxGroupsPerDomain))
 		i--
-		dAtA[i] = 0x18
+		dAtA[i] = 0x10
 	}
 	i -= len(m.Key)
 	copy(dAtA[i:], m.Key)
 	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Key)))
-	i--
-	dAtA[i] = 0x12
-	i -= len(m.Type)
-	copy(dAtA[i:], m.Type)
-	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Type)))
 	i--
 	dAtA[i] = 0xa
 	return len(dAtA) - i, nil
@@ -2153,8 +2153,6 @@ func (m *TopologyDistributionConstraint) Size() (n int) {
 	}
 	var l int
 	_ = l
-	l = len(m.Type)
-	n += 1 + l + sovGenerated(uint64(l))
 	l = len(m.Key)
 	n += 1 + l + sovGenerated(uint64(l))
 	if m.MaxGroupsPerDomain != nil {
@@ -2167,6 +2165,8 @@ func (m *TopologyDistributionConstraint) Size() (n int) {
 		l = m.GroupSelector.Size()
 		n += 1 + l + sovGenerated(uint64(l))
 	}
+	l = len(m.Type)
+	n += 1 + l + sovGenerated(uint64(l))
 	return n
 }
 
@@ -2639,11 +2639,11 @@ func (this *TopologyDistributionConstraint) String() string {
 		return "nil"
 	}
 	s := strings.Join([]string{`&TopologyDistributionConstraint{`,
-		`Type:` + fmt.Sprintf("%v", this.Type) + `,`,
 		`Key:` + fmt.Sprintf("%v", this.Key) + `,`,
 		`MaxGroupsPerDomain:` + valueToStringGenerated(this.MaxGroupsPerDomain) + `,`,
 		`MaxPodsPerDomain:` + valueToStringGenerated(this.MaxPodsPerDomain) + `,`,
 		`GroupSelector:` + strings.Replace(fmt.Sprintf("%v", this.GroupSelector), "LabelSelector", "v1.LabelSelector", 1) + `,`,
+		`Type:` + fmt.Sprintf("%v", this.Type) + `,`,
 		`}`,
 	}, "")
 	return s
@@ -6298,38 +6298,6 @@ func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Type", wireType)
-			}
-			var stringLen uint64
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return ErrIntOverflowGenerated
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				stringLen |= uint64(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			intStringLen := int(stringLen)
-			if intStringLen < 0 {
-				return ErrInvalidLengthGenerated
-			}
-			postIndex := iNdEx + intStringLen
-			if postIndex < 0 {
-				return ErrInvalidLengthGenerated
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.Type = TopologyDistributionType(dAtA[iNdEx:postIndex])
-			iNdEx = postIndex
-		case 2:
-			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Key", wireType)
 			}
 			var stringLen uint64
@@ -6360,7 +6328,7 @@ func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 			}
 			m.Key = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
-		case 3:
+		case 2:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field MaxGroupsPerDomain", wireType)
 			}
@@ -6380,7 +6348,7 @@ func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 				}
 			}
 			m.MaxGroupsPerDomain = &v
-		case 4:
+		case 3:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field MaxPodsPerDomain", wireType)
 			}
@@ -6400,7 +6368,7 @@ func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 				}
 			}
 			m.MaxPodsPerDomain = &v
-		case 5:
+		case 4:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field GroupSelector", wireType)
 			}
@@ -6435,6 +6403,38 @@ func (m *TopologyDistributionConstraint) Unmarshal(dAtA []byte) error {
 			if err := m.GroupSelector.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Type", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Type = TopologyDistributionType(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
