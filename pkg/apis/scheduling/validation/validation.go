@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 
+	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apimachineryvalidation "k8s.io/apimachinery/pkg/api/validation"
 	metav1validation "k8s.io/apimachinery/pkg/apis/meta/v1/validation"
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -91,7 +92,13 @@ func ValidatePodGroup(podGroup *scheduling.PodGroup) field.ErrorList {
 
 // ValidatePodGroupUpdate tests if an update to PodGroup is valid.
 func ValidatePodGroupUpdate(podGroup, oldPodGroup *scheduling.PodGroup) field.ErrorList {
-	return apivalidation.ValidateObjectMetaUpdate(&podGroup.ObjectMeta, &oldPodGroup.ObjectMeta, field.NewPath("metadata"))
+	allErrs := apivalidation.ValidateObjectMetaUpdate(&podGroup.ObjectMeta, &oldPodGroup.ObjectMeta, field.NewPath("metadata"))
+	// schedulingConstraints is immutable only while TopologyAwareWorkloadScheduling is enabled,
+	// so a changed value is validated like a new one.
+	if c := podGroup.Spec.SchedulingConstraints; c != nil && !apiequality.Semantic.DeepEqual(c, oldPodGroup.Spec.SchedulingConstraints) {
+		allErrs = append(allErrs, validatePodGroupDistributionConstraints(c, field.NewPath("spec", "schedulingConstraints", "distribution"))...)
+	}
+	return allErrs
 }
 
 // WorkloadValidationOptions is a struct that can be passed to ValidateWorkloadSpec to record the validate options.
@@ -303,7 +310,7 @@ func validatePodGroupTemplate(pgt *scheduling.PodGroupTemplate, fldPath *field.P
 // TopologyDistributionConstraint is shared with CompositePodGroup, so declarative tags on the
 // type cannot express which forms each kind accepts.
 func validatePodGroupDistributionConstraints(constraints *scheduling.PodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
-	return validateDistributionConstraints(constraints.Distribution, nil, fldPath, false)
+	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, false)
 }
 
 // validateCompositePodGroupDistributionConstraints validates the distribution constraints of a CompositePodGroup.
@@ -313,8 +320,8 @@ func validateCompositePodGroupDistributionConstraints(constraints *scheduling.Co
 
 // validateDistributionConstraints requires exactly one limit per constraint and allows at most
 // one constraint of each form. A child limit (maxGroupsPerDomain without groupSelector) is
-// only valid on a CompositePodGroup and not on the key of a topology constraint. A pod limit
-// (maxPodsPerDomain) is only valid on a PodGroup.
+// only valid on a CompositePodGroup, and a pod limit (maxPodsPerDomain) only on a PodGroup.
+// Neither may use the key of a topology constraint.
 func validateDistributionConstraints(constraints []scheduling.TopologyDistributionConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
 	var allErrs field.ErrorList
 	var childSeen, podSeen, peerSeen bool
@@ -334,6 +341,13 @@ func validateDistributionConstraints(constraints []scheduling.TopologyDistributi
 				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "at most one constraint may set maxPodsPerDomain"))
 			}
 			podSeen = true
+			// The topology constraint puts all pods in one domain of its key, so a limit on the
+			// pods per domain of that key either can't hold or changes nothing.
+			for _, t := range topology {
+				if t.Key == c.Key {
+					allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the topology constraint"))
+				}
+			}
 		case c.GroupSelector == nil:
 			if !composite {
 				allErrs = append(allErrs, field.Required(idxPath.Child("groupSelector"), "required with maxGroupsPerDomain on a PodGroup, which has no children"))

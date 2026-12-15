@@ -19,6 +19,7 @@ package validation
 import (
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/kubernetes/pkg/apis/scheduling"
 	"k8s.io/utils/ptr"
@@ -149,6 +150,30 @@ func TestValidateWorkloadTemplateDistribution(t *testing.T) {
 		"child limit on the topology key of a template": {
 			workload: workloadWith(nil, []scheduling.TopologyDistributionConstraint{childLimit("zone", 1)}, nil),
 			want:     field.ErrorList{field.Invalid(cpgtPath.Index(0).Child("key"), nil, "")},
+		},
+		"pod limit on the topology key of a template": {
+			workload: func() *scheduling.Workload {
+				w := workloadWith([]scheduling.TopologyDistributionConstraint{podLimit}, nil, []scheduling.TopologyDistributionConstraint{podLimit})
+				rack := []scheduling.TopologyConstraint{{Key: "rack"}}
+				w.Spec.PodGroupTemplates[0].SchedulingConstraints.Topology = rack
+				w.Spec.CompositePodGroupTemplates[0].PodGroupTemplates[0].SchedulingConstraints.Topology = rack
+				return w
+			}(),
+			want: field.ErrorList{
+				field.Invalid(pgtPath.Index(0).Child("key"), nil, ""),
+				field.Invalid(nestedPath.Index(0).Child("key"), nil, ""),
+			},
+		},
+		"peer limit on the topology key of a template": {
+			workload: func() *scheduling.Workload {
+				peerLimit := scheduling.TopologyDistributionConstraint{
+					Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1),
+					GroupSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}},
+				}
+				w := workloadWith([]scheduling.TopologyDistributionConstraint{peerLimit}, nil, nil)
+				w.Spec.PodGroupTemplates[0].SchedulingConstraints.Topology = []scheduling.TopologyConstraint{{Key: "rack"}}
+				return w
+			}(),
 		},
 	}
 	for name, tc := range tests {

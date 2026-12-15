@@ -102,10 +102,23 @@ func TestValidateTopologyPodsAndPeers(t *testing.T) {
 			topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
 			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(2, selector)},
 		},
-		// Only a child limit conflicts with co-location of the group on the same key.
+		// The topology constraint puts all pods of the group in one rack.
+		"topology and pod limit on the same key": {
+			topology:      []scheduling.TopologyConstraint{{Key: "rack"}},
+			distribution:  []scheduling.TopologyDistributionConstraint{podLimit(1)},
+			wantPodGroup:  field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
+			wantComposite: field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
+		},
+		// A peer limit counts other groups, so it does not conflict with co-location of the group on the same key.
 		"topology and peer limit on the same key": {
 			topology:     []scheduling.TopologyConstraint{{Key: "rack"}},
 			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(1, selector)},
+		},
+		"topology with pod limit and peer limit on the same key": {
+			topology:      []scheduling.TopologyConstraint{{Key: "rack"}},
+			distribution:  []scheduling.TopologyDistributionConstraint{peerLimit(1, selector), podLimit(1)},
+			wantPodGroup:  field.ErrorList{field.Invalid(path.Index(1).Child("key"), nil, "")},
+			wantComposite: field.ErrorList{field.Forbidden(path.Index(1).Child("maxPodsPerDomain"), "")},
 		},
 		// Without groupSelector this is a child limit, which a PodGroup can't have.
 		"maxGroupsPerDomain without groupSelector": {
@@ -143,6 +156,86 @@ func TestValidateTopologyPodsAndPeers(t *testing.T) {
 				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology, Distribution: tc.distribution}
 			})
 			matchErrors(t, ValidateCompositePodGroup(cpg), tc.wantComposite)
+		})
+	}
+}
+
+func TestValidatePodGroupUpdateDistribution(t *testing.T) {
+	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}}
+	podLimit := func(key string) scheduling.TopologyDistributionConstraint {
+		return scheduling.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To[int32](1)}
+	}
+	peerLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: selector}
+	bothLimits := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}
+	// with returns a PodGroup with a topology constraint on "zone" and the given distribution.
+	with := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
+		return mkPodGroup(func(pg *scheduling.PodGroup) {
+			pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{
+				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
+				Distribution: distribution,
+			}
+		})
+	}
+	labeled := func(pg *scheduling.PodGroup) *scheduling.PodGroup {
+		pg.Labels = map[string]string{"foo": "bar"}
+		return pg
+	}
+	path := field.NewPath("spec", "schedulingConstraints", "distribution")
+
+	tests := map[string]struct {
+		old    *scheduling.PodGroup
+		update *scheduling.PodGroup
+		want   field.ErrorList
+	}{
+		"changed to a valid value": {
+			old:    with(podLimit("rack")),
+			update: with(podLimit("rack"), peerLimit),
+		},
+		"changed to both limits in one entry": {
+			old:    with(podLimit("rack")),
+			update: with(bothLimits),
+			want:   field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
+		},
+		"changed to a child limit": {
+			old:    with(),
+			update: with(childLimit("rack", 1)),
+			want:   field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
+		},
+		"changed to two pod limits": {
+			old:    with(podLimit("rack")),
+			update: with(podLimit("rack"), podLimit("block")),
+			want:   field.ErrorList{field.Forbidden(path.Index(1).Child("maxPodsPerDomain"), "")},
+		},
+		"changed to a pod limit on the topology key": {
+			old:    with(podLimit("rack")),
+			update: with(podLimit("zone")),
+			want:   field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
+		},
+		// A value stored before the validation existed must not block later updates.
+		"invalid stored value left untouched": {
+			old:    with(bothLimits, childLimit("rack", 1)),
+			update: labeled(with(bothLimits, childLimit("rack", 1))),
+		},
+		"stored pod limit on the topology key left untouched": {
+			old:    with(podLimit("zone")),
+			update: labeled(with(podLimit("zone"))),
+		},
+		"metadata-only update": {
+			old:    with(podLimit("rack"), peerLimit),
+			update: labeled(with(podLimit("rack"), peerLimit)),
+		},
+		"constraints removed": {
+			old: with(bothLimits),
+			update: mkPodGroup(func(pg *scheduling.PodGroup) {
+				pg.Spec.SchedulingConstraints = nil
+			}),
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			tc.old.ResourceVersion = "0"
+			tc.update.ResourceVersion = "1"
+			matchErrors(t, ValidatePodGroupUpdate(tc.update, tc.old), tc.want)
 		})
 	}
 }
