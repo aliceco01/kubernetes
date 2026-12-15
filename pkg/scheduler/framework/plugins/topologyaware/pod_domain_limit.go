@@ -77,41 +77,22 @@ func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyD
 	return nil
 }
 
-// podsConstraintSignature is the part of a pod signature that a pod limit adds.
-type podsConstraintSignature struct {
-	Namespace        string
-	PodGroup         string
-	Key              string
-	MaxPodsPerDomain int32
-}
-
-// SignPod adds the pod limit of the pod's group to the signature, so that only
-// pods of the same group share a batch. Within a batch the pods of the group that are placed
-// can only fill domains, so the cached nodes include every feasible one, and Filter runs on
-// the hinted node with the current counts before the hint is used.
+// SignPod refuses to sign pods of a group with a pod limit. Whether such a pod fits a node
+// depends on where the other pods of its group are, so a result computed for one pod is not
+// reused for the next.
 func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
 	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, nil
 	}
-	name := *pod.Spec.SchedulingGroup.PodGroupName
-	pg, err := pl.handle.PodGroupManager().PodGroups().Get(pod.Namespace, name)
+	pg, err := pl.handle.PodGroupManager().PodGroups().Get(pod.Namespace, *pod.Spec.SchedulingGroup.PodGroupName)
 	if err != nil {
 		// The constraints of the group are not known yet.
 		return nil, fwk.NewStatus(fwk.Unschedulable, "pods of a pod group that is not in the cache are not signable")
 	}
-	constraint := podsConstraint(pg)
-	if constraint == nil {
-		return nil, nil
+	if podsConstraint(pg) != nil {
+		return nil, fwk.NewStatus(fwk.Unschedulable, "pods of a pod group with a pod limit are not signable")
 	}
-	return []fwk.SignFragment{{
-		Key: fwk.PodsConstraintSignerName,
-		Value: podsConstraintSignature{
-			Namespace:        pod.Namespace,
-			PodGroup:         name,
-			Key:              constraint.Key,
-			MaxPodsPerDomain: *constraint.MaxPodsPerDomain,
-		},
-	}}, nil
+	return nil, nil
 }
 
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain

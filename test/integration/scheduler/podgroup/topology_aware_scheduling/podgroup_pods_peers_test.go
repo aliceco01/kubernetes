@@ -559,7 +559,7 @@ func TestPeerLimitAfterPodGroupRecreated(t *testing.T) {
 }
 
 // TestPodLimitWithOpportunisticBatching checks that a pod limit holds with and without
-// opportunistic batching, and that with it pods of the group are placed on hinted nodes.
+// opportunistic batching, and that pods of a group with a pod limit are not placed on hinted nodes.
 func TestPodLimitWithOpportunisticBatching(t *testing.T) {
 	for _, batching := range []bool{true, false} {
 		t.Run(fmt.Sprintf("OpportunisticBatching=%v", batching), func(t *testing.T) {
@@ -647,10 +647,7 @@ func testPodLimitWithOpportunisticBatching(t *testing.T, batching bool) {
 	}
 	used := hintUsed() - before
 	t.Logf("%v of %d pods were placed on a hinted node", used, len(pods))
-	if batching && used == 0 {
-		t.Errorf("no pod was placed on a hinted node")
-	}
-	if !batching && used != 0 {
-		t.Errorf("%v pods were placed on a hinted node with batching disabled", used)
+	if used != 0 {
+		t.Errorf("%v pods were placed on a hinted node, OpportunisticBatching=%v", used, batching)
 	}
 }
