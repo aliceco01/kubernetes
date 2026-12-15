@@ -32,12 +32,14 @@ import (
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
 	"k8s.io/component-base/metrics/testutil"
+	"k8s.io/klog/v2"
 	kubeschedulerconfigv1 "k8s.io/kube-scheduler/config/v1"
 	fwk "k8s.io/kube-scheduler/framework"
 	"k8s.io/kubernetes/pkg/features"
 	"k8s.io/kubernetes/pkg/scheduler"
 	"k8s.io/kubernetes/pkg/scheduler/apis/config"
 	kubeschedulerscheme "k8s.io/kubernetes/pkg/scheduler/apis/config/scheme"
+	"k8s.io/kubernetes/pkg/scheduler/framework"
 	"k8s.io/kubernetes/pkg/scheduler/framework/plugins/names"
 	schedmetrics "k8s.io/kubernetes/pkg/scheduler/metrics"
 	st "k8s.io/kubernetes/pkg/scheduler/testing"
@@ -463,6 +465,95 @@ func TestPeerLimitCountsDeletedPodGroup(t *testing.T) {
 		{Name: "Verify new is scheduled", WaitForPodsScheduled: []string{"p-new"}},
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestPeerLimitAfterPodGroupRecreated checks that a group whose object comes back while its
+// pod runs is counted by its labels again, and that a group waiting for the domain is
+// scheduled without any other change to the cluster. A rejected pod group is retried after
+// its backoff, so the test keeps a backoff instead of retrying in a loop.
+func TestPeerLimitAfterPodGroupRecreated(t *testing.T) {
+	tests := []struct {
+		name string
+		// app is the label of the recreated group. The waiting group selects x.
+		app           string
+		wantScheduled bool
+	}{
+		{name: "recreated with a label the selector does not match", app: "y", wantScheduled: true},
+		{name: "recreated with the selected label", app: "x", wantScheduled: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+				features.CompositePodGroup:               true,
+				features.GenericWorkload:                 true,
+				features.TopologyAwareWorkloadScheduling: true,
+				features.PodGroupTopologyDistribution:    true,
+			})
+			testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-peers-recreated",
+				scheduler.WithPodInitialBackoffSeconds(1),
+				scheduler.WithPodMaxBackoffSeconds(2),
+			)
+			ns := testCtx.Namespace()
+
+			if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
+				{Name: "Create rack-1, the only rack, with 4 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4")}},
+				{Name: "Create group old, labeled x, without constraints", CreatePodGroup: rootGang("old", "x", 1)},
+				{Name: "Create the pod of old", CreatePods: []*v1.Pod{makePod("p-old", "old")}},
+				{Name: "Verify old is scheduled on rack-1", WaitForPodsScheduled: []string{"p-old"}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			podGroups := testCtx.Client().SchedulingV1beta1().PodGroups(ns)
+			if _, err := podGroups.Patch(testCtx, "old", types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`), metav1.PatchOptions{}); err != nil {
+				t.Fatalf("clearing finalizers of old: %v", err)
+			}
+			if err := podGroups.Delete(testCtx, "old", metav1.DeleteOptions{}); err != nil {
+				t.Fatalf("deleting old: %v", err)
+			}
+			oldKey := fwk.PodGroupKey(ns, "old")
+			withoutObject := func() bool {
+				return slices.Contains(testCtx.Scheduler.Cache.PodGroupStates().ListWithoutObject(ns), oldKey)
+			}
+			if err := wait.PollUntilContextTimeout(testCtx, 10*time.Millisecond, wait.ForeverTestTimeout, true, func(context.Context) (bool, error) {
+				return withoutObject(), nil
+			}); err != nil {
+				t.Fatalf("waiting for the scheduler to see old deleted while its pod runs: %v", err)
+			}
+
+			// Nothing but the PodGroup is created from here on: no node, pod or label changes.
+			steps := []stepsframework.Step{
+				{Name: "Create group new, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("new", "", 1), peerLimit("rack", 1, "x"))},
+				{Name: "Create the pod of new, which fits on rack-1", CreatePods: []*v1.Pod{makePod("p-new", "new")}},
+				{Name: "Verify new is not scheduled: the group without an object holds rack-1", WaitForPodsUnschedulable: []string{"p-new"}},
+				{Name: "Create group old again", CreatePodGroup: rootGang("old", tt.app, 1)},
+			}
+			if tt.wantScheduled {
+				steps = append(steps, stepsframework.Step{Name: "Verify new is scheduled: old is not selected", WaitForPodsScheduled: []string{"p-new"}})
+			}
+			if err := stepsframework.RunSteps(testCtx, t, ns, steps); err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantScheduled {
+				return
+			}
+
+			if err := wait.PollUntilContextTimeout(testCtx, 10*time.Millisecond, wait.ForeverTestTimeout, true, func(context.Context) (bool, error) {
+				return !withoutObject(), nil
+			}); err != nil {
+				t.Fatalf("waiting for the scheduler to see old again: %v", err)
+			}
+			// A scheduling attempt after the object is back must still reject the pod.
+			testCtx.Scheduler.SchedulingQueue.MoveAllToActiveOrBackoffQueue(klog.FromContext(testCtx), framework.EventUnschedulableTimeout, nil, nil, nil)
+			if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
+				{Name: "Verify new is still not scheduled: old is selected by its label", WaitForPodsUnschedulable: []string{"p-new"}},
+				{Name: "Delete the pod of old", DeletePods: []string{"p-old"}},
+				{Name: "Verify new is scheduled", WaitForPodsScheduled: []string{"p-new"}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 

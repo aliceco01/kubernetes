@@ -74,10 +74,11 @@ func (pl *TopologyPlacement) EventsToRegister(_ context.Context) ([]fwk.ClusterE
 			QueueingHintFn: pl.isSchedulableAfterAssignedPodDeleted,
 		})
 		// A peer limit selects groups by label, so a label change or a deleted group
-		// can take a group out of the count.
+		// can take a group out of the count. So can an added one: a group that has pods and
+		// no object counts for every selector until its object, and with it its labels, is back.
 		for _, resource := range []fwk.EventResource{fwk.PodGroup, fwk.CompositePodGroup} {
 			events = append(events, fwk.ClusterEventWithHint{
-				Event:          fwk.ClusterEvent{Resource: resource, ActionType: fwk.Update | fwk.Delete},
+				Event:          fwk.ClusterEvent{Resource: resource, ActionType: fwk.Add | fwk.Update | fwk.Delete},
 				QueueingHintFn: pl.isSchedulableAfterGroupChanged,
 			})
 		}
@@ -105,18 +106,23 @@ func (pl *TopologyPlacement) isSchedulableAfterAssignedPodDeleted(logger klog.Lo
 }
 
 // isSchedulableAfterGroupChanged requeues a rejected pod when a group of its namespace was
-// deleted or its labels changed. Other changes to a group don't move it in or out of a peer limit.
+// added or deleted, or its labels changed. Other changes to a group don't move it in or out
+// of a peer limit.
 func (pl *TopologyPlacement) isSchedulableAfterGroupChanged(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
 	oldGroup, _ := oldObj.(metav1.Object)
 	newGroup, _ := newObj.(metav1.Object)
-	if oldGroup == nil {
+	group := newGroup
+	if group == nil {
+		group = oldGroup
+	}
+	if group == nil {
 		return fwk.Queue, nil
 	}
-	if oldGroup.GetNamespace() != pod.Namespace {
+	if group.GetNamespace() != pod.Namespace {
 		logger.V(5).Info("Changed group is in another namespace and is not a peer of this pod's group", "pod", klog.KObj(pod))
 		return fwk.QueueSkip, nil
 	}
-	if newGroup != nil && maps.Equal(oldGroup.GetLabels(), newGroup.GetLabels()) {
+	if oldGroup != nil && newGroup != nil && maps.Equal(oldGroup.GetLabels(), newGroup.GetLabels()) {
 		logger.V(5).Info("Labels of the group did not change", "pod", klog.KObj(pod))
 		return fwk.QueueSkip, nil
 	}

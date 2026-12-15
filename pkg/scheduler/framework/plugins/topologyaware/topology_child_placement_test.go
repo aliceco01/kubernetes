@@ -356,8 +356,8 @@ func TestEventsToRegister(t *testing.T) {
 			if enabled {
 				want = append(want,
 					fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete},
-					fwk.ClusterEvent{Resource: fwk.PodGroup, ActionType: fwk.Update | fwk.Delete},
-					fwk.ClusterEvent{Resource: fwk.CompositePodGroup, ActionType: fwk.Update | fwk.Delete},
+					fwk.ClusterEvent{Resource: fwk.PodGroup, ActionType: fwk.Add | fwk.Update | fwk.Delete},
+					fwk.ClusterEvent{Resource: fwk.CompositePodGroup, ActionType: fwk.Add | fwk.Update | fwk.Delete},
 				)
 			}
 			if diff := cmp.Diff(want, got); diff != "" {
@@ -423,10 +423,15 @@ func TestIsSchedulableAfterGroupChanged(t *testing.T) {
 		name string
 		// newLabels is nil for a delete event.
 		namespace string
+		// added is set for an add event, which has no old object.
+		added     bool
 		oldLabels map[string]string
 		newLabels *map[string]string
 		want      fwk.QueueingHint
 	}{
+		{name: "added", namespace: "ns", added: true, newLabels: &x, want: fwk.Queue},
+		{name: "added without labels", namespace: "ns", added: true, newLabels: &map[string]string{}, want: fwk.Queue},
+		{name: "added in another namespace", namespace: "other", added: true, newLabels: &x, want: fwk.QueueSkip},
 		{name: "labels changed", namespace: "ns", oldLabels: x, newLabels: &y, want: fwk.Queue},
 		{name: "label added", namespace: "ns", oldLabels: nil, newLabels: &x, want: fwk.Queue},
 		{name: "label removed", namespace: "ns", oldLabels: x, newLabels: &map[string]string{}, want: fwk.Queue},
@@ -446,7 +451,12 @@ func TestIsSchedulableAfterGroupChanged(t *testing.T) {
 				if tt.newLabels != nil {
 					newObj = makeGroup(tt.namespace, *tt.newLabels)
 				}
-				got, err := pl.isSchedulableAfterGroupChanged(logger, pending, makeGroup(tt.namespace, tt.oldLabels), newObj)
+				// It also passes an untyped nil as the old object of an add event.
+				var oldObj interface{}
+				if !tt.added {
+					oldObj = makeGroup(tt.namespace, tt.oldLabels)
+				}
+				got, err := pl.isSchedulableAfterGroupChanged(logger, pending, oldObj, newObj)
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
