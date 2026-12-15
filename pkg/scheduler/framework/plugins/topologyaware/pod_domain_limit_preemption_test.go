@@ -17,6 +17,7 @@ limitations under the License.
 package topologyaware
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -49,6 +50,7 @@ import (
 	"k8s.io/kubernetes/pkg/scheduler/metrics"
 	st "k8s.io/kubernetes/pkg/scheduler/testing"
 	tf "k8s.io/kubernetes/pkg/scheduler/testing/framework"
+	"k8s.io/utils/ptr"
 )
 
 const (
@@ -131,7 +133,7 @@ func limitTestPodGroups(maxPods int32) []*schedulingv1beta1.PodGroup {
 
 // newLimitTestEnv sets the feature gates and builds the environment. A nil nominator is replaced
 // by a limitTestNominator.
-func newLimitTestEnv(tCtx ktesting.TContext, t *testing.T, gateEnabled bool, maxPods int32, nodes []*v1.Node, scheduled []limitTestPod, nominator fwk.PodNominator) *limitTestEnv {
+func newLimitTestEnv(tCtx ktesting.TContext, t *testing.T, gateEnabled bool, maxPods int32, nodes []*v1.Node, scheduled []limitTestPod, nominator fwk.PodNominator, opts ...frameworkruntime.Option) *limitTestEnv {
 	t.Helper()
 	setLimitTestGates(t, gateEnabled)
 	fts := feature.NewSchedulerFeaturesFromGates(utilfeature.DefaultFeatureGate)
@@ -158,15 +160,17 @@ func newLimitTestEnv(tCtx ktesting.TContext, t *testing.T, gateEnabled bool, max
 			tf.RegisterPluginAsExtensions(noderesources.Name, frameworkruntime.FactoryAdapter(fts, noderesources.NewFit), "PreFilter", "Filter"),
 			tf.RegisterPluginAsExtensions(Name, frameworkruntime.FactoryAdapter(fts, New), "PreFilter", "Filter"),
 		}, "",
-		frameworkruntime.WithPodNominator(nominator),
-		frameworkruntime.WithSnapshotSharedLister(snapshot),
-		frameworkruntime.WithMutableSnapshotLister(snapshot),
-		frameworkruntime.WithInformerFactory(informerFactory),
-		frameworkruntime.WithPodGroupManager(testPodGroupManager{snapshot}),
-		frameworkruntime.WithLogger(tCtx.Logger()),
-		frameworkruntime.WithPreemptionManager(func(fh fwk.Handle) fwk.PreemptionManager {
-			return preemption.NewPreemptionManager(fh, fts)
-		}),
+		append([]frameworkruntime.Option{
+			frameworkruntime.WithPodNominator(nominator),
+			frameworkruntime.WithSnapshotSharedLister(snapshot),
+			frameworkruntime.WithMutableSnapshotLister(snapshot),
+			frameworkruntime.WithInformerFactory(informerFactory),
+			frameworkruntime.WithPodGroupManager(testPodGroupManager{snapshot}),
+			frameworkruntime.WithLogger(tCtx.Logger()),
+			frameworkruntime.WithPreemptionManager(func(fh fwk.Handle) fwk.PreemptionManager {
+				return preemption.NewPreemptionManager(fh, fts)
+			}),
+		}, opts...)...,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -565,4 +569,165 @@ func TestPodDomainLimitNominatedPodInSchedulingQueue(t *testing.T) {
 			}
 		}
 	})
+}
+
+// recordingPreemptionManager keeps the candidate that pod group preemption chose, in place of evicting its victims.
+type recordingPreemptionManager struct {
+	fwk.PreemptionManager
+	fwk.PreemptionExecutor
+	candidate fwk.PreemptionCandidate
+}
+
+func (m *recordingPreemptionManager) Executor() fwk.PreemptionExecutor { return m }
+
+func (m *recordingPreemptionManager) ActuatePodGroupPreemption(_ context.Context, candidate fwk.PreemptionCandidate, _ fwk.PodGroupInfo, _ string) *fwk.Status {
+	m.candidate = candidate
+	return nil
+}
+
+type limitTestAssignment struct {
+	nodeName   string
+	podInfo    fwk.PodInfo
+	cycleState fwk.CycleState
+}
+
+func (a *limitTestAssignment) GetNodeName() string           { return a.nodeName }
+func (a *limitTestAssignment) GetPod() *v1.Pod               { return a.podInfo.GetPod() }
+func (a *limitTestAssignment) GetPodInfo() fwk.PodInfo       { return a.podInfo }
+func (a *limitTestAssignment) GetCycleState() fwk.CycleState { return a.cycleState }
+
+// TestPodDomainLimitPodGroupPostFilter drives DefaultPreemption.PodGroupPostFilter, which is how a
+// pod of a pod group preempts, with the pod limit as a PreFilter and Filter plugin. Preemption
+// takes the lower priority pods out of the snapshot, schedules the group again on new cycle
+// states, and adds back the victims it does not need.
+func TestPodDomainLimitPodGroupPostFilter(t *testing.T) {
+	threeNodes := []*v1.Node{limitTestNode("a1", "zone-a", "2"), limitTestNode("a2", "zone-a", "2"), limitTestNode("b1", "zone-b", "2")}
+	tests := map[string]struct {
+		disableGate bool
+		scheduled   []limitTestPod
+		wantCode    fwk.Code
+		wantNode    string
+		wantVictims []string
+	}{
+		"a victim in the full zone does not help: the pod goes to the other zone": {
+			scheduled: []limitTestPod{
+				{name: "g-old", podGroup: limitTestGroup, priority: limitTestHighPriority, node: "a1", cpu: "2"},
+				{name: "low-a2", priority: limitTestLowPriority, node: "a2", cpu: "2"},
+				{name: "low-b1", priority: limitTestLowPriority, node: "b1", cpu: "2"},
+			},
+			wantNode:    "b1",
+			wantVictims: []string{"low-b1"},
+		},
+		"gate disabled: the node in the zone of the group's pod is used": {
+			disableGate: true,
+			scheduled: []limitTestPod{
+				{name: "g-old", podGroup: limitTestGroup, priority: limitTestHighPriority, node: "a1", cpu: "2"},
+				{name: "low-a2", priority: limitTestLowPriority, node: "a2", cpu: "2"},
+				{name: "low-b1", priority: limitTestLowPriority, node: "b1", cpu: "2"},
+			},
+			wantNode:    "a2",
+			wantVictims: []string{"low-a2"},
+		},
+		"every zone is full: no victim opens one": {
+			scheduled: []limitTestPod{
+				{name: "g-old-a", podGroup: limitTestGroup, priority: limitTestHighPriority, node: "a1", cpu: "1"},
+				{name: "g-old-b", podGroup: limitTestGroup, priority: limitTestHighPriority, node: "b1", cpu: "1"},
+				{name: "low-a2", priority: limitTestLowPriority, node: "a2", cpu: "2"},
+				{name: "low-b1", priority: limitTestLowPriority, node: "b1", cpu: "1"},
+			},
+			wantCode: fwk.Unschedulable,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			tCtx := ktesting.Init(t)
+			manager := &recordingPreemptionManager{}
+			env := newLimitTestEnv(tCtx, t, !tt.disableGate, 1, threeNodes, tt.scheduled, nil,
+				frameworkruntime.WithPreemptionManager(func(fh fwk.Handle) fwk.PreemptionManager {
+					m := preemption.NewPreemptionManager(fh, feature.NewSchedulerFeaturesFromGates(utilfeature.DefaultFeatureGate))
+					manager.PreemptionManager = m
+					manager.PreemptionExecutor = m.Executor()
+					return manager
+				}),
+			)
+			pg, err := env.snapshot.PodGroups().Get(testNamespace, limitTestGroup)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pg.Spec.Priority = ptr.To(limitTestHighPriority)
+			preemptor := limitTestPod{name: "g-new", podGroup: limitTestGroup, priority: limitTestHighPriority, cpu: "2"}.obj()
+			pgInfo := &framework.PodGroupInfo{GenericPodGroup: fwk.NewGenericPodGroup(pg), UnscheduledPods: []*v1.Pod{preemptor}}
+
+			args := config.DefaultPreemptionArgs{}
+			v1args := kubeschedulerconfigv1.DefaultPreemptionArgs{}
+			configv1.SetDefaults_DefaultPreemptionArgs(&v1args)
+			if err := configv1.Convert_v1_DefaultPreemptionArgs_To_config_DefaultPreemptionArgs(&v1args, &args, nil); err != nil {
+				t.Fatal(err)
+			}
+			pl, err := defaultpreemption.New(tCtx, &args, env.fwk, env.fts)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// schedule places the pod on the first node that passes Filter, on a cycle state
+			// of its own, as the pod group algorithm does.
+			schedulingRuns := 0
+			schedule := func(ctx context.Context, groupState fwk.PodGroupCycleState) (*fwk.PodGroupAssignments, *fwk.Status) {
+				schedulingRuns++
+				state := framework.NewCycleState()
+				state.SetPodGroupCycleState(groupState)
+				if _, status, _ := env.fwk.RunPreFilterPlugins(ctx, state, preemptor); !status.IsSuccess() {
+					return nil, status
+				}
+				nodeInfos, err := env.snapshot.NodeInfos().List()
+				if err != nil {
+					return nil, fwk.AsStatus(err)
+				}
+				for _, nodeInfo := range nodeInfos {
+					if status := env.fwk.RunFilterPluginsWithNominatedPods(ctx, state, preemptor, nodeInfo); status.IsSuccess() {
+						podInfo, err := framework.NewPodInfo(preemptor)
+						if err != nil {
+							return nil, fwk.AsStatus(err)
+						}
+						return &fwk.PodGroupAssignments{ProposedAssignments: []fwk.ProposedAssignment{
+							&limitTestAssignment{nodeName: nodeInfo.Node().Name, podInfo: podInfo, cycleState: state},
+						}}, nil
+					}
+				}
+				return nil, fwk.NewStatus(fwk.Unschedulable, "no node passes Filter")
+			}
+
+			result, status := pl.PodGroupPostFilter(tCtx, framework.NewCycleState(), pgInfo, schedule)
+			if status.Code() != tt.wantCode {
+				t.Fatalf("expected %v, got %v: %v", tt.wantCode, status.Code(), status.Message())
+			}
+			if schedulingRuns == 0 {
+				t.Errorf("expected pod group preemption to schedule the group again")
+			}
+			if !status.IsSuccess() {
+				if manager.candidate != nil {
+					t.Errorf("expected no victims, got %v", manager.candidate.Victims().Pods)
+				}
+				return
+			}
+			var gotNode string
+			for key, info := range result.NominatingInfos {
+				if key.Name == preemptor.Name && info != nil {
+					gotNode = info.NominatedNodeName
+				}
+			}
+			if gotNode != tt.wantNode {
+				t.Errorf("expected the pod to be nominated to %s, got %q", tt.wantNode, gotNode)
+			}
+			var gotVictims []string
+			if manager.candidate != nil {
+				for _, pod := range manager.candidate.Victims().Pods {
+					gotVictims = append(gotVictims, pod.Name)
+				}
+			}
+			if diff := cmp.Diff(tt.wantVictims, gotVictims); diff != "" {
+				t.Errorf("unexpected victims (-want,+got):\n%s", diff)
+			}
+		})
+	}
 }
