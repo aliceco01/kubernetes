@@ -73,6 +73,10 @@ func (l *fakePodGroupStateLister) ListUnobserved(_ string) []fwk.PodGroupState {
 	return nil
 }
 
+func (l *fakePodGroupStateLister) ListWithoutObject(_ string) []fwk.EntityKey {
+	return nil
+}
+
 func (l *fakePodGroupStateLister) Get(namespace, name string) (fwk.PodGroupState, error) {
 	if l.faultyEntityKeys.Has(fwk.PodGroupKey(namespace, name)) {
 		return nil, fmt.Errorf("pod group %s/%s not found", namespace, name)

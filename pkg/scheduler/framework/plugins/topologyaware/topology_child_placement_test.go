@@ -26,6 +26,7 @@ import (
 
 	v1 "k8s.io/api/core/v1"
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
@@ -207,6 +208,35 @@ func TestGeneratePlacementsChildLimit(t *testing.T) {
 			placedPods:         []placedPod{{"pg1", "n1"}},
 			wantPlacementNodes: map[string][]string{initialChildTestPlacement: {"n1", "n2", "n3", "n4", "n5"}},
 		},
+		// Possible for pods scheduled while the feature gate was off.
+		"group with pods in two domains of the child limit key is unschedulable": {
+			target:             "pg1",
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
+			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
+			placedPods:         []placedPod{{"pg1", "n1"}, {"pg1", "n2"}},
+			wantStatus:         fwk.Unschedulable,
+		},
+		"own pod on a node without the label does not pin the group": {
+			target:             "pg1",
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
+			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
+			placedPods:         []placedPod{{"pg1", "n5"}},
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"own pod on a node missing from the snapshot does not pin the group": {
+			target:             "pg1",
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
+			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
+			placedPods:         []placedPod{{"pg1", "deleted-node"}},
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"own pods in one domain and on a node without the label pin the group to that domain": {
+			target:             "pg1",
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
+			podGroups:          []*schedulingv1beta1.PodGroup{childPodGroup("pg1", "parent")},
+			placedPods:         []placedPod{{"pg1", "n5"}, {"pg1", "n3"}, {"pg1", "deleted-node"}},
+			wantPlacementNodes: map[string][]string{"r3": {"n3"}},
+		},
 		"all domains taken: no placements": {
 			target:             "pg3",
 			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("block", 1))},
@@ -324,7 +354,11 @@ func TestEventsToRegister(t *testing.T) {
 			}
 			want := []fwk.ClusterEvent{{Resource: fwk.Node, ActionType: fwk.Add | fwk.UpdateNodeLabel}}
 			if enabled {
-				want = append(want, fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete})
+				want = append(want,
+					fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete},
+					fwk.ClusterEvent{Resource: fwk.PodGroup, ActionType: fwk.Update | fwk.Delete},
+					fwk.ClusterEvent{Resource: fwk.CompositePodGroup, ActionType: fwk.Update | fwk.Delete},
+				)
 			}
 			if diff := cmp.Diff(want, got); diff != "" {
 				t.Errorf("unexpected events (-want,+got):\n%s", diff)
@@ -363,5 +397,63 @@ func TestIsSchedulableAfterAssignedPodDeleted(t *testing.T) {
 				t.Errorf("hint = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestIsSchedulableAfterGroupChanged(t *testing.T) {
+	pending := st.MakePod().Name("pending").Namespace("ns").PodGroupName("pg-new").Obj()
+	podGroup := func(namespace string, labels map[string]string) metav1.Object {
+		pg := st.MakePodGroup().Name("pg-old").Namespace(namespace).Obj()
+		pg.Labels = labels
+		return pg
+	}
+	compositePodGroup := func(namespace string, labels map[string]string) metav1.Object {
+		cpg := st.MakeCompositePodGroup().Name("cpg-old").Namespace(namespace).Obj()
+		cpg.Labels = labels
+		return cpg
+	}
+	x := map[string]string{"app": "x"}
+	y := map[string]string{"app": "y"}
+
+	kinds := map[string]func(namespace string, labels map[string]string) metav1.Object{
+		"PodGroup":          podGroup,
+		"CompositePodGroup": compositePodGroup,
+	}
+	tests := []struct {
+		name string
+		// newLabels is nil for a delete event.
+		namespace string
+		oldLabels map[string]string
+		newLabels *map[string]string
+		want      fwk.QueueingHint
+	}{
+		{name: "labels changed", namespace: "ns", oldLabels: x, newLabels: &y, want: fwk.Queue},
+		{name: "label added", namespace: "ns", oldLabels: nil, newLabels: &x, want: fwk.Queue},
+		{name: "label removed", namespace: "ns", oldLabels: x, newLabels: &map[string]string{}, want: fwk.Queue},
+		{name: "labels unchanged", namespace: "ns", oldLabels: x, newLabels: &x, want: fwk.QueueSkip},
+		{name: "no labels before and after", namespace: "ns", oldLabels: nil, newLabels: &map[string]string{}, want: fwk.QueueSkip},
+		{name: "deleted", namespace: "ns", oldLabels: x, want: fwk.Queue},
+		{name: "labels changed in another namespace", namespace: "other", oldLabels: x, newLabels: &y, want: fwk.QueueSkip},
+		{name: "deleted in another namespace", namespace: "other", oldLabels: x, want: fwk.QueueSkip},
+	}
+	for kind, makeGroup := range kinds {
+		for _, tt := range tests {
+			t.Run(kind+"/"+tt.name, func(t *testing.T) {
+				logger, _ := ktesting.NewTestContext(t)
+				pl := &TopologyPlacement{enablePodGroupTopologyDistribution: true}
+				// The scheduler passes an untyped nil as the new object of a delete event.
+				var newObj interface{}
+				if tt.newLabels != nil {
+					newObj = makeGroup(tt.namespace, *tt.newLabels)
+				}
+				got, err := pl.isSchedulableAfterGroupChanged(logger, pending, makeGroup(tt.namespace, tt.oldLabels), newObj)
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if got != tt.want {
+					t.Errorf("hint = %v, want %v", got, tt.want)
+				}
+			})
+		}
 	}
 }

@@ -54,6 +54,10 @@ func TestGeneratePlacementsDuringReplacement(t *testing.T) {
 	terminatingChild := oldChild.DeepCopy()
 	terminatingChild.DeletionTimestamp = &metav1.Time{}
 	terminatingChild.Finalizers = []string{"scheduling.k8s.io/podgroup-protection"}
+	// limited keeps at most one group selected by app=x, itself included, in a rack.
+	limited := rootPodGroup("limited", "", peersConstraintFor("rack", 1, "x"))
+	rackOfPeerOpen := map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
+	rackOfPeerHeld := map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}}
 
 	tests := map[string]struct {
 		events             func(t *testing.T, logger klog.Logger, c cache.Cache)
@@ -151,6 +155,109 @@ func TestGeneratePlacementsDuringReplacement(t *testing.T) {
 			},
 			target:             makePodGroupInfoFromPG(newChild),
 			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"peer limit: selected group deleted while its pod runs holds its rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				peer := rootPodGroup("peer", "x")
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(peer))
+				if err := c.AddPod(logger, groupPod("peer-0", "peer", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(peer))
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerHeld,
+		},
+		"peer limit: deleted group frees its rack with its last pod": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				peer := rootPodGroup("peer", "x")
+				pod := groupPod("peer-0", "peer", "n1")
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(peer))
+				if err := c.AddPod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(peer))
+				if err := c.RemovePod(logger, pod); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerOpen,
+		},
+		"peer limit: group whose object was never observed holds its rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				if err := c.AddPod(logger, groupPod("peer-0", "peer", "n1")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerHeld,
+		},
+		// The labels are gone with the object, so the group counts for every selector until its pods are gone.
+		"peer limit: deleted group whose labels did not match holds its rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				other := rootPodGroup("other", "y")
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(other))
+				if err := c.AddPod(logger, groupPod("other-0", "other", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(other))
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerHeld,
+		},
+		"peer limit: the same group with its object and other labels holds no rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(rootPodGroup("other", "y")))
+				if err := c.AddPod(logger, groupPod("other-0", "other", "n1")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerOpen,
+		},
+		"peer limit: group without an object in another namespace holds no rack": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				other := st.MakePod().Name("peer-0").UID("peer-0").Namespace("other").Node("n1").PodGroupName("peer").Obj()
+				if err := c.AddPod(logger, other); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerOpen,
+		},
+		// The selector can have matched the labels of the missing parent, which select the whole tree.
+		"peer limit: group under a parent without an object counts for every selector": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(limited))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(labeled(childPodGroup("orphan", "never-created"), "y")))
+				if err := c.AddPod(logger, groupPod("orphan-0", "orphan", "n1")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			target:             makePodGroupInfoFromPG(limited),
+			wantPlacementNodes: rackOfPeerHeld,
+		},
+		// The pod of the deleted leaf is one of the tree's own, so the tree is not counted next to itself.
+		"peer limit: tree with a deleted child stays in the rack of the child's pod": {
+			events: func(t *testing.T, logger klog.Logger, c cache.Cache) {
+				tree := compositeWithConstraints("tree", "", peersConstraintFor("rack", 1, "x"))
+				c.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(tree))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(childPodGroup("leaf-old", "tree")))
+				if err := c.AddPod(logger, groupPod("leaf-old-0", "leaf-old", "n1")); err != nil {
+					t.Fatal(err)
+				}
+				c.RemoveGenericPodGroup(logger, fwk.NewGenericPodGroup(childPodGroup("leaf-old", "tree")))
+				c.AddGenericPodGroup(fwk.NewGenericPodGroup(childPodGroup("leaf-new", "tree")))
+			},
+			target:             makePodGroupInfoFromCPG(compositeWithConstraints("tree", "", peersConstraintFor("rack", 1, "x"))),
+			wantPlacementNodes: map[string][]string{"r1": {"n1"}},
 		},
 	}
 

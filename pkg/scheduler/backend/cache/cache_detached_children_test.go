@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
@@ -306,4 +307,86 @@ func TestCache_UnobservedPodGroups(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCache_PodGroupsWithoutObject(t *testing.T) {
+	const ns = "ns1"
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.CompositePodGroup:               true,
+		features.PodGroupTopologyDistribution:    true,
+	})
+	logger, ctx := ktesting.NewTestContext(t)
+	cache := newCache(ctx, time.Second, nil, true, true)
+	cache.AddNode(logger, st.MakeNode().Name("n1").Obj())
+
+	podGroup := func(name string) *fwk.GenericPodGroup {
+		return fwk.NewGenericPodGroup(st.MakePodGroup().Name(name).Namespace(ns).UID(types.UID(name)).Obj())
+	}
+	child := fwk.NewGenericPodGroup(st.MakePodGroup().Name("child").Namespace(ns).UID("child").ParentCompositePodGroup("parent").Obj())
+	addPod := func(namespace, group string) *v1.Pod {
+		t.Helper()
+		name := group + "-0"
+		pod := st.MakePod().Name(name).UID(namespace + "/" + name).Namespace(namespace).Node("n1").PodGroupName(group).Obj()
+		if err := cache.AddPod(logger, pod); err != nil {
+			t.Fatal(err)
+		}
+		return pod
+	}
+	// check compares the cache and a snapshot taken from it with the expected group names.
+	check := func(step, namespace string, want ...string) {
+		t.Helper()
+		snapshot := NewEmptySnapshot()
+		if err := cache.UpdateSnapshot(logger, snapshot); err != nil {
+			t.Fatal(err)
+		}
+		wantKeys := sets.New[fwk.EntityKey]()
+		for _, name := range want {
+			wantKeys.Insert(fwk.PodGroupKey(namespace, name))
+		}
+		for source, lister := range map[string]fwk.PodGroupStateLister{"cache": cache.PodGroupStates(), "snapshot": snapshot.PodGroupStates()} {
+			got := lister.ListWithoutObject(namespace)
+			if diff := cmp.Diff(wantKeys, sets.New(got...)); diff != "" || len(got) != wantKeys.Len() {
+				t.Errorf("%s, %s: ListWithoutObject(%q) = %v (-want,+got):\n%s", step, source, namespace, got, diff)
+			}
+		}
+	}
+
+	cache.AddGenericPodGroup(fwk.NewGenericCompositePodGroup(st.MakeCompositePodGroup().Name("parent").Namespace(ns).Obj()))
+	for _, gpg := range []*fwk.GenericPodGroup{podGroup("kept"), podGroup("deleted"), podGroup("no-pods"), child} {
+		cache.AddGenericPodGroup(gpg)
+	}
+	addPod(ns, "kept")
+	deletedPod := addPod(ns, "deleted")
+	childPod := addPod(ns, "child")
+	addPod(ns, "never-seen")
+	addPod("ns2", "elsewhere")
+	check("groups with an object are not listed", ns, "never-seen")
+	check("namespaces are separate", "ns2", "elsewhere")
+	check("namespace without groups", "ns3")
+
+	cache.RemoveGenericPodGroup(logger, podGroup("deleted"))
+	cache.RemoveGenericPodGroup(logger, podGroup("no-pods"))
+	cache.RemoveGenericPodGroup(logger, child)
+	// The deleted child is also a detached child of its parent. Callers that walk both must count it once.
+	check("deleted groups stay while they have pods", ns, "never-seen", "deleted", "child")
+	check("another namespace is not affected", "ns2", "elsewhere")
+
+	cache.AddGenericPodGroup(podGroup("never-seen"))
+	check("object arrives after the pod", ns, "deleted", "child")
+
+	if err := cache.RemovePod(logger, deletedPod); err != nil {
+		t.Fatal(err)
+	}
+	check("last pod of a deleted group is removed", ns, "child")
+
+	cache.AddGenericPodGroup(child)
+	check("group recreated under the same name", ns)
+
+	cache.RemoveGenericPodGroup(logger, child)
+	if err := cache.RemovePod(logger, childPod); err != nil {
+		t.Fatal(err)
+	}
+	check("last pod of a deleted child is removed", ns)
 }

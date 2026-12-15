@@ -116,6 +116,10 @@ func (c *podGroupStateListerContract) ListUnobserved(_ string) []fwk.PodGroupSta
 	return nil
 }
 
+func (c *podGroupStateListerContract) ListWithoutObject(_ string) []fwk.EntityKey {
+	return nil
+}
+
 func (c *podGroupStateListerContract) Get(_ string, _ string) (fwk.PodGroupState, error) {
 	return nil, nil
 }

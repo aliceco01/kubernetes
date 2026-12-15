@@ -509,6 +509,18 @@ func (l *compositePodGroupStateSnapshotLister) Get(namespace string, name string
 
 var _ fwk.PodGroupStateLister = &podGroupStateSnapshotLister{}
 
+// ListWithoutObject returns the keys of the pod groups in the namespace that have state
+// and no PodGroup object.
+func (l *podGroupStateSnapshotLister) ListWithoutObject(namespace string) []fwk.EntityKey {
+	var keys []fwk.EntityKey
+	for key, state := range l.podGroupStates {
+		if key.GetNamespace() == namespace && state.podGroup == nil {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 type podGroupStateSnapshotLister struct {
 	podGroupStates      map[fwk.EntityKey]*podGroupStateSnapshot
 	unobservedPodGroups sets.Set[fwk.EntityKey]

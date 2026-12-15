@@ -104,6 +104,9 @@ type PodGroupStateLister interface {
 	// was deleted before the scheduler started, so its place in a hierarchy is not known.
 	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
 	ListUnobserved(namespace string) []PodGroupState
+	// ListWithoutObject returns the keys of the pod groups in the namespace that have state
+	// and no PodGroup object: groups deleted while their pods run, and unobserved groups.
+	ListWithoutObject(namespace string) []EntityKey
 }
 
 // CompositePodGroupLister provides read access to cached composite pod group objects.

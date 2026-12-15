@@ -30,8 +30,12 @@ import (
 type peerGroup struct {
 	key          fwk.EntityKey
 	labels       labels.Set
-	parent       *string
+	parent       *fwk.EntityKey
 	distribution []schedulingv1beta1.TopologyDistributionConstraint
+	// objectless is set for a group that has state in the snapshot and no API object:
+	// it was deleted while its pods run, or the scheduler has not seen its object.
+	// Its labels are not known, so it counts for every selector.
+	objectless bool
 }
 
 // peersConstraint returns the peer limit among the given ones, if any.
@@ -52,6 +56,8 @@ type peerIndex struct {
 	groups  []*peerGroup
 	byKey   map[fwk.EntityKey]*peerGroup
 	domains map[fwk.EntityKey]map[string]sets.Set[string]
+	// hasPeerLimit reports whether any group of the namespace has a peer limit.
+	hasPeerLimit bool
 }
 
 func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
@@ -60,42 +66,122 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 		byKey:   make(map[fwk.EntityKey]*peerGroup),
 		domains: make(map[fwk.EntityKey]map[string]sets.Set[string]),
 	}
+	parentKey := func(name *string) *fwk.EntityKey {
+		if name == nil {
+			return nil
+		}
+		key := fwk.CompositePodGroupKey(namespace, *name)
+		return &key
+	}
 	for _, pg := range lister.PodGroups().List(namespace) {
-		g := &peerGroup{key: fwk.PodGroupKey(namespace, pg.Name), labels: pg.Labels, parent: pg.Spec.ParentCompositePodGroupName}
+		g := &peerGroup{key: fwk.PodGroupKey(namespace, pg.Name), labels: pg.Labels, parent: parentKey(pg.Spec.ParentCompositePodGroupName)}
 		if pg.Spec.SchedulingConstraints != nil {
 			g.distribution = pg.Spec.SchedulingConstraints.Distribution
 		}
-		idx.groups = append(idx.groups, g)
-		idx.byKey[g.key] = g
+		idx.add(g)
 	}
 	for _, cpg := range lister.CompositePodGroups().List(namespace) {
-		g := &peerGroup{key: fwk.CompositePodGroupKey(namespace, cpg.Name), labels: cpg.Labels, parent: cpg.Spec.ParentCompositePodGroupName}
+		g := &peerGroup{key: fwk.CompositePodGroupKey(namespace, cpg.Name), labels: cpg.Labels, parent: parentKey(cpg.Spec.ParentCompositePodGroupName)}
 		if cpg.Spec.SchedulingConstraints != nil {
 			g.distribution = cpg.Spec.SchedulingConstraints.Distribution
 		}
-		idx.groups = append(idx.groups, g)
-		idx.byKey[g.key] = g
+		idx.add(g)
 	}
 	return idx
 }
 
+func (idx *peerIndex) add(g *peerGroup) {
+	idx.groups = append(idx.groups, g)
+	idx.byKey[g.key] = g
+	if peersConstraint(g.distribution) != nil {
+		idx.hasPeerLimit = true
+	}
+}
+
+// addObjectless adds the groups of the namespace that have pods in the snapshot and no API
+// object. Their pods hold their domains until they are gone, as for a child limit.
+// A group deleted under a parent that still has state is linked to that parent, so that it
+// is not counted next to its own tree.
+func (idx *peerIndex) addObjectless(namespace string) {
+	queue := make([]fwk.EntityKey, 0, len(idx.groups))
+	for _, g := range idx.groups {
+		if g.key.GetType() == fwk.CompositePodGroupKeyType {
+			queue = append(queue, g.key)
+		}
+	}
+	for len(queue) > 0 {
+		parent := queue[0]
+		queue = queue[1:]
+		state, err := idx.lister.CompositePodGroupStates().Get(parent.GetNamespace(), parent.GetName())
+		if err != nil {
+			continue
+		}
+		for _, child := range state.GetDetachedChildren() {
+			if _, known := idx.byKey[child]; known {
+				continue
+			}
+			idx.add(&peerGroup{key: child, parent: &parent, objectless: true})
+			if child.GetType() == fwk.CompositePodGroupKeyType {
+				queue = append(queue, child)
+			}
+		}
+	}
+	for _, key := range idx.lister.PodGroupStates().ListWithoutObject(namespace) {
+		if _, known := idx.byKey[key]; !known {
+			idx.add(&peerGroup{key: key, objectless: true})
+		}
+	}
+}
+
+// walkAncestors calls fn for each ancestor of the group, nearest first, until fn returns
+// false. The walk is bounded, because the API does not reject a cycle of parents.
+func (idx *peerIndex) walkAncestors(key fwk.EntityKey, fn func(ancestor fwk.EntityKey, known bool) bool) {
+	g := idx.byKey[key]
+	for range len(idx.byKey) + 1 {
+		if g == nil || g.parent == nil {
+			return
+		}
+		parent := idx.byKey[*g.parent]
+		if !fn(*g.parent, parent != nil) {
+			return
+		}
+		g = parent
+	}
+}
+
 // isAncestor reports whether a is an ancestor of b.
 func (idx *peerIndex) isAncestor(a, b fwk.EntityKey) bool {
-	g := idx.byKey[b]
-	for g != nil && g.parent != nil {
-		parentKey := fwk.CompositePodGroupKey(b.GetNamespace(), *g.parent)
-		if parentKey == a {
-			return true
-		}
-		g = idx.byKey[parentKey]
-	}
-	return false
+	found := false
+	idx.walkAncestors(b, func(ancestor fwk.EntityKey, _ bool) bool {
+		found = ancestor == a
+		return !found
+	})
+	return found
 }
 
 // sameBranch reports whether the groups are the same group or one is an ancestor of the other.
 // Such groups share pods, so they never count against each other.
 func (idx *peerIndex) sameBranch(a, b fwk.EntityKey) bool {
 	return a == b || idx.isAncestor(a, b) || idx.isAncestor(b, a)
+}
+
+// labelsUnknown reports whether the group can have been selected through labels the
+// snapshot does not hold: its own, or those of an ancestor whose object is not there.
+func (idx *peerIndex) labelsUnknown(g *peerGroup) bool {
+	if g.objectless {
+		return true
+	}
+	missing := false
+	idx.walkAncestors(g.key, func(_ fwk.EntityKey, known bool) bool {
+		missing = !known
+		return known
+	})
+	return missing
+}
+
+// matches reports whether the selector of a peer limit selects the group.
+func (idx *peerIndex) matches(selector labels.Selector, g *peerGroup) bool {
+	return selector.Matches(g.labels) || idx.labelsUnknown(g)
 }
 
 // domainsOf returns the domains of the topology key in which the group has scheduled or assumed pods.
@@ -134,7 +220,7 @@ func (idx *peerIndex) domainsOf(group fwk.EntityKey, topologyKey string) (sets.S
 func (idx *peerIndex) selected(owner fwk.EntityKey, selector labels.Selector) []*peerGroup {
 	matches := sets.New[fwk.EntityKey]()
 	for _, g := range idx.groups {
-		if !idx.sameBranch(owner, g.key) && selector.Matches(g.labels) {
+		if !idx.sameBranch(owner, g.key) && idx.matches(selector, g) {
 			matches.Insert(g.key)
 		}
 	}
@@ -144,12 +230,10 @@ func (idx *peerIndex) selected(owner fwk.EntityKey, selector labels.Selector) []
 			continue
 		}
 		covered := false
-		for ancestor := range matches {
-			if idx.isAncestor(ancestor, g.key) {
-				covered = true
-				break
-			}
-		}
+		idx.walkAncestors(g.key, func(ancestor fwk.EntityKey, _ bool) bool {
+			covered = matches.Has(ancestor)
+			return !covered
+		})
 		if !covered {
 			result = append(result, g)
 		}
@@ -165,9 +249,10 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 	lister := pl.handle.SnapshotSharedLister()
 	idx := newPeerIndex(lister, pgi.GetNamespace())
 	self := idx.byKey[pgi.GetKey()]
-	if self == nil {
+	if self == nil || !idx.hasPeerLimit {
 		return nil, nil, nil
 	}
+	idx.addObjectless(pgi.GetNamespace())
 
 	var own *childPlacementConstraint
 	if c := peersConstraint(self.distribution); c != nil {
@@ -202,7 +287,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 			// The constraint of another group is invalid. It is reported when that group is scheduled.
 			continue
 		}
-		if !selector.Matches(self.labels) {
+		if !idx.matches(selector, self) {
 			continue
 		}
 		held, err := idx.domainsOf(g.key, c.Key)

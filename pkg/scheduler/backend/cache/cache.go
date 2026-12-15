@@ -1086,6 +1086,19 @@ func (l *podGroupStateListerImpl) ListUnobserved(namespace string) []fwk.PodGrou
 	return states
 }
 
+func (l *podGroupStateListerImpl) ListWithoutObject(namespace string) []fwk.EntityKey {
+	l.cache.mu.RLock()
+	defer l.cache.mu.RUnlock()
+
+	var keys []fwk.EntityKey
+	for key, state := range l.cache.podGroupStates {
+		if key.GetNamespace() == namespace && state.podGroup == nil {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 // PodGroups returns the PodGroupLister for this cache.
 func (cache *cacheImpl) PodGroups() fwk.PodGroupLister {
 	return &podGroupListerImpl{cache: cache}

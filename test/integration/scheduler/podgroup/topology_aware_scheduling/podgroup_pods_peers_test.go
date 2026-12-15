@@ -17,17 +17,23 @@ limitations under the License.
 package topologyawarescheduling
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"testing"
+	"time"
 
 	v1 "k8s.io/api/core/v1"
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/wait"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
 	"k8s.io/component-base/metrics/testutil"
 	kubeschedulerconfigv1 "k8s.io/kube-scheduler/config/v1"
+	fwk "k8s.io/kube-scheduler/framework"
 	"k8s.io/kubernetes/pkg/features"
 	"k8s.io/kubernetes/pkg/scheduler"
 	"k8s.io/kubernetes/pkg/scheduler/apis/config"
@@ -54,6 +60,14 @@ func withDistribution(pg *schedulingv1beta1.PodGroup, constraints ...schedulingv
 	}
 	pg.Spec.SchedulingConstraints.Distribution = append(pg.Spec.SchedulingConstraints.Distribution, constraints...)
 	return pg
+}
+
+func withCompositeDistribution(cpg *schedulingv1beta1.CompositePodGroup, constraints ...schedulingv1beta1.TopologyDistributionConstraint) *schedulingv1beta1.CompositePodGroup {
+	if cpg.Spec.SchedulingConstraints == nil {
+		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{}
+	}
+	cpg.Spec.SchedulingConstraints.Distribution = append(cpg.Spec.SchedulingConstraints.Distribution, constraints...)
+	return cpg
 }
 
 func podLimit(key string, maxPodsPerDomain int32) schedulingv1beta1.TopologyDistributionConstraint {
@@ -246,6 +260,63 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 		{
 			gateEnabled: true,
 			scenario: scenario{
+				name: "peer limit, maxGroupsPerDomain 2: two selected groups share a rack and a third waits for another",
+				steps: []stepsframework.Step{
+					{Name: "Create 1 rack with 8 CPU, enough capacity for 3 groups", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8")}},
+					{Name: "Create group a", CreatePodGroup: withDistribution(rootGang("a", "x", 1), peerLimit("rack", 2, "x"))},
+					{Name: "Create group b", CreatePodGroup: withDistribution(rootGang("b", "x", 1), peerLimit("rack", 2, "x"))},
+					{Name: "Create group c", CreatePodGroup: withDistribution(rootGang("c", "x", 1), peerLimit("rack", 2, "x"))},
+					{Name: "Create the pods of a and b", CreatePods: []*v1.Pod{makePod("a1", "a"), makePod("b1", "b")}},
+					{Name: "Verify a and b are scheduled in the one rack", WaitForPodsScheduled: []string{"a1", "b1"}},
+					{Name: "Create the pod of c", CreatePods: []*v1.Pod{makePod("c1", "c")}},
+					{Name: "Verify c is not scheduled although rack-1 has free CPU", WaitForPodsUnschedulable: []string{"c1"}},
+					{Name: "Add a second rack", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r2", "rack-2", "zone-1", "8")}},
+					{Name: "Verify c is scheduled", WaitForPodsScheduled: []string{"c1"}},
+					{
+						Name:              "Verify c is on rack-2",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"c1"}, Nodes: sets.New("node-r2")},
+					},
+				},
+			},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
+				name: "peer limit on a CompositePodGroup: the tree stays out of the rack of a selected group and keeps others out of its own",
+				steps: []stepsframework.Step{
+					{
+						Name: "Create rack-1 with 8 CPU and rack-2 with 4 CPU",
+						CreateNodes: []*v1.Node{
+							makeNodeWithCPU("node-r1", "rack-1", "zone-1", "8"),
+							makeNodeWithCPU("node-r2", "rack-2", "zone-1", "4"),
+						},
+					},
+					{Name: "Group b already runs one pod on rack-1", CreatePods: []*v1.Pod{makeAssignedGroupPod("b1", "b", "node-r1", "1")}},
+					{Name: "Create group b, labeled x, without constraints", CreatePodGroup: rootGang("b", "x", 1)},
+					{
+						Name:                    "Create CompositePodGroup tree, exclusive against groups labeled x",
+						CreateCompositePodGroup: withCompositeDistribution(makeBasicCompositePodGroup("tree", "", ""), peerLimit("rack", 1, "x")),
+					},
+					{Name: "Create its child PodGroup leaf", CreatePodGroup: makeGangPodGroupWithParent("leaf", "tree", "", 2)},
+					{Name: "Create the pods of leaf", CreatePods: []*v1.Pod{makePod("l1", "leaf"), makePod("l2", "leaf")}},
+					{Name: "Verify leaf is scheduled", WaitForPodsScheduled: []string{"l1", "l2"}},
+					{
+						Name:              "Verify leaf is on rack-2 although rack-1 has more free CPU",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"l1", "l2"}, Nodes: sets.New("node-r2")},
+					},
+					{Name: "Create group c, labeled x, without constraints", CreatePodGroup: rootGang("c", "x", 2)},
+					{Name: "Create the pods of c, which fit on either rack", CreatePods: []*v1.Pod{makePod("c1", "c"), makePod("c2", "c")}},
+					{Name: "Verify c is scheduled", WaitForPodsScheduled: []string{"c1", "c2"}},
+					{
+						Name:              "Verify c is on rack-1, out of the rack of the tree",
+						VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"c1", "c2"}, Nodes: sets.New("node-r1")},
+					},
+				},
+			},
+		},
+		{
+			gateEnabled: true,
+			scenario: scenario{
 				name:         "CompositePodGroup disabled: pod and peer limits on PodGroups are enforced",
 				featureGates: featuregatetesting.FeatureOverrides{features.CompositePodGroup: false},
 				steps: []stepsframework.Step{
@@ -340,6 +411,58 @@ func TestPodGroupPodsAndPeersPlacement(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPeerLimitCountsDeletedPodGroup deletes a PodGroup, without its protection finalizer, while
+// its pod stays on rack-1. The labels are gone with the object, and the pod still has to keep a
+// group with a peer limit out of rack-1 until it is deleted.
+func TestPeerLimitCountsDeletedPodGroup(t *testing.T) {
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+		features.CompositePodGroup:               true,
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.PodGroupTopologyDistribution:    true,
+	})
+	testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-peers-deleted",
+		scheduler.WithPodMaxBackoffSeconds(0),
+		scheduler.WithPodInitialBackoffSeconds(0),
+	)
+	ns := testCtx.Namespace()
+
+	if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
+		{Name: "Create rack-1, the only rack, with 4 CPU", CreateNodes: []*v1.Node{makeNodeWithCPU("node-r1", "rack-1", "zone-1", "4")}},
+		{Name: "Create group old, labeled x, without constraints", CreatePodGroup: rootGang("old", "x", 1)},
+		{Name: "Create the pod of old", CreatePods: []*v1.Pod{makePod("p-old", "old")}},
+		{Name: "Verify old is scheduled on rack-1", WaitForPodsScheduled: []string{"p-old"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	podGroups := testCtx.Client().SchedulingV1beta1().PodGroups(ns)
+	if _, err := podGroups.Patch(testCtx, "old", types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`), metav1.PatchOptions{}); err != nil {
+		t.Fatalf("clearing finalizers of old: %v", err)
+	}
+	if err := podGroups.Delete(testCtx, "old", metav1.DeleteOptions{}); err != nil {
+		t.Fatalf("deleting old: %v", err)
+	}
+	// With the object still in the scheduler cache the group would be selected by its label,
+	// which is not what this test is about.
+	oldKey := fwk.PodGroupKey(ns, "old")
+	if err := wait.PollUntilContextTimeout(testCtx, 10*time.Millisecond, wait.ForeverTestTimeout, true, func(context.Context) (bool, error) {
+		return slices.Contains(testCtx.Scheduler.Cache.PodGroupStates().ListWithoutObject(ns), oldKey), nil
+	}); err != nil {
+		t.Fatalf("waiting for the scheduler to see old deleted while its pod runs: %v", err)
+	}
+
+	if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
+		{Name: "Create group new, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("new", "", 1), peerLimit("rack", 1, "x"))},
+		{Name: "Create the pod of new, which fits on rack-1", CreatePods: []*v1.Pod{makePod("p-new", "new")}},
+		{Name: "Verify new is not scheduled: the pod of the deleted group holds rack-1", WaitForPodsUnschedulable: []string{"p-new"}},
+		{Name: "Delete the pod of the deleted group", DeletePods: []string{"p-old"}},
+		{Name: "Verify new is scheduled", WaitForPodsScheduled: []string{"p-new"}},
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

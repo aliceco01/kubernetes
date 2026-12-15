@@ -19,10 +19,12 @@ package topologyaware
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	v1 "k8s.io/api/core/v1"
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/klog/v2"
@@ -71,6 +73,14 @@ func (pl *TopologyPlacement) EventsToRegister(_ context.Context) ([]fwk.ClusterE
 			Event:          fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete},
 			QueueingHintFn: pl.isSchedulableAfterAssignedPodDeleted,
 		})
+		// A peer limit selects groups by label, so a label change or a deleted group
+		// can take a group out of the count.
+		for _, resource := range []fwk.EventResource{fwk.PodGroup, fwk.CompositePodGroup} {
+			events = append(events, fwk.ClusterEventWithHint{
+				Event:          fwk.ClusterEvent{Resource: resource, ActionType: fwk.Update | fwk.Delete},
+				QueueingHintFn: pl.isSchedulableAfterGroupChanged,
+			})
+		}
 	}
 	return events, nil
 }
@@ -89,6 +99,25 @@ func (pl *TopologyPlacement) isSchedulableAfterAssignedPodDeleted(logger klog.Lo
 	}
 	if deletedPod.Spec.SchedulingGroup == nil || deletedPod.Spec.SchedulingGroup.PodGroupName == nil {
 		logger.V(5).Info("Deleted pod is not in a pod group and holds no domain", "pod", klog.KObj(pod), "deletedPod", klog.KObj(deletedPod))
+		return fwk.QueueSkip, nil
+	}
+	return fwk.Queue, nil
+}
+
+// isSchedulableAfterGroupChanged requeues a rejected pod when a group of its namespace was
+// deleted or its labels changed. Other changes to a group don't move it in or out of a peer limit.
+func (pl *TopologyPlacement) isSchedulableAfterGroupChanged(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	oldGroup, _ := oldObj.(metav1.Object)
+	newGroup, _ := newObj.(metav1.Object)
+	if oldGroup == nil {
+		return fwk.Queue, nil
+	}
+	if oldGroup.GetNamespace() != pod.Namespace {
+		logger.V(5).Info("Changed group is in another namespace and is not a peer of this pod's group", "pod", klog.KObj(pod))
+		return fwk.QueueSkip, nil
+	}
+	if newGroup != nil && maps.Equal(oldGroup.GetLabels(), newGroup.GetLabels()) {
+		logger.V(5).Info("Labels of the group did not change", "pod", klog.KObj(pod))
 		return fwk.QueueSkip, nil
 	}
 	return fwk.Queue, nil
@@ -176,18 +205,22 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 			return nil, fwk.AsStatus(err)
 		}
 		if len(occupyingPods) > 0 && childConstraint != nil {
-			domain, err := pl.getScheduledPodsTopologyDomain(childConstraint.key, occupyingPods)
-			if err != nil {
-				return nil, fwk.AsStatus(fmt.Errorf("cannot determine parent constraint domain for already scheduled pods: %w", err))
+			domain, ok := pl.occupiedDomain(childConstraint.key, occupyingPods)
+			if !ok {
+				return nil, fwk.NewStatus(fwk.Unschedulable, fmt.Sprintf("pods of the group are in more than one domain of %q, which the child limit of its parent does not allow", childConstraint.key))
 			}
-			requiredChildDomain = &domain
+			if domain != "" {
+				requiredChildDomain = &domain
+			}
 		}
 		if len(occupyingPods) > 0 && peerConstraint != nil {
-			domain, err := pl.getScheduledPodsTopologyDomain(peerConstraint.key, occupyingPods)
-			if err != nil {
-				return nil, fwk.AsStatus(fmt.Errorf("cannot determine peer constraint domain for already scheduled pods: %w", err))
+			domain, ok := pl.occupiedDomain(peerConstraint.key, occupyingPods)
+			if !ok {
+				return nil, fwk.NewStatus(fwk.Unschedulable, fmt.Sprintf("pods of the group are in more than one domain of %q, which its peer limit does not allow", peerConstraint.key))
 			}
-			requiredPeerDomain = &domain
+			if domain != "" {
+				requiredPeerDomain = &domain
+			}
 		}
 	}
 
@@ -293,6 +326,30 @@ func (pl *TopologyPlacement) getScheduledPodsTopologyDomain(topologyKey string, 
 		topologyDomain = domain
 	}
 	return topologyDomain, nil
+}
+
+// occupiedDomain returns the domain of the topology key that the pods hold, or "" if they
+// hold none. Pods on nodes without the label or outside the snapshot hold no domain, as in
+// the sibling count. It returns false when the pods are in more than one domain, which can
+// happen for pods scheduled while the feature gate was off.
+func (pl *TopologyPlacement) occupiedDomain(topologyKey string, pods []*v1.Pod) (string, bool) {
+	nodeInfos := pl.handle.SnapshotSharedLister().NodeInfos()
+	occupied := ""
+	for _, pod := range pods {
+		node, err := nodeInfos.Get(pod.Spec.NodeName)
+		if err != nil {
+			continue
+		}
+		domain := node.Node().Labels[topologyKey]
+		if domain == "" {
+			continue
+		}
+		if occupied != "" && occupied != domain {
+			return "", false
+		}
+		occupied = domain
+	}
+	return occupied, true
 }
 
 // getTopologyKey returns the key of the group's own topology constraint if there's any specified.
@@ -440,6 +497,15 @@ func (pl *TopologyPlacement) getOccupyingPods(podGroup fwk.PodGroupInfo) ([]*v1.
 // leafPodGroupStates returns the states of all leaf pod groups under key,
 // including those under detached children.
 func leafPodGroupStates(lister fwk.SharedLister, key fwk.EntityKey) ([]fwk.PodGroupState, error) {
+	return collectLeafPodGroupStates(lister, key, sets.New[fwk.EntityKey]())
+}
+
+// collectLeafPodGroupStates visits each group once, because the API does not reject a cycle of parents.
+func collectLeafPodGroupStates(lister fwk.SharedLister, key fwk.EntityKey, visited sets.Set[fwk.EntityKey]) ([]fwk.PodGroupState, error) {
+	if visited.Has(key) {
+		return nil, nil
+	}
+	visited.Insert(key)
 	if key.GetType() != fwk.CompositePodGroupKeyType {
 		state, err := lister.PodGroupStates().Get(key.GetNamespace(), key.GetName())
 		if err != nil {
@@ -453,7 +519,7 @@ func leafPodGroupStates(lister fwk.SharedLister, key fwk.EntityKey) ([]fwk.PodGr
 	}
 	var states []fwk.PodGroupState
 	for _, child := range append(cpgState.GetChildren(), cpgState.GetDetachedChildren()...) {
-		childStates, err := leafPodGroupStates(lister, child)
+		childStates, err := collectLeafPodGroupStates(lister, child, visited)
 		if err != nil {
 			return nil, err
 		}

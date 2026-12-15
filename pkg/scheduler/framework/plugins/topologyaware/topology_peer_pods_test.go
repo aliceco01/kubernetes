@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -84,6 +85,7 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 		assumedPods        []placedPod
 		disableGate        bool
 		wantPlacementNodes map[string][]string
+		wantStatus         fwk.Code
 	}{
 		"exclusive: domain held by a selected group is skipped": {
 			target:             "a",
@@ -187,6 +189,25 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 			placedPods:         []placedPod{{"leaf2", "n1"}},
 			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
 		},
+		// Possible for pods scheduled while the feature gate was off.
+		"group with pods in two domains of its peer limit key is unschedulable": {
+			target:     "a",
+			podGroups:  []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", peersConstraintFor("rack", 1, "x"))},
+			placedPods: []placedPod{{"a", "n1"}, {"a", "n2"}},
+			wantStatus: fwk.Unschedulable,
+		},
+		"own pod on a node without the label does not pin the group": {
+			target:             "a",
+			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", peersConstraintFor("rack", 1, "x")), rootPodGroup("b", "x")},
+			placedPods:         []placedPod{{"a", "n5"}, {"b", "n1"}},
+			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"own pod on a node missing from the snapshot does not pin the group": {
+			target:             "a",
+			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", peersConstraintFor("rack", 1, "x")), rootPodGroup("b", "x")},
+			placedPods:         []placedPod{{"a", "deleted-node"}, {"b", "n1"}},
+			wantPlacementNodes: map[string][]string{"r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
 		"gate disabled: stored peer limits are ignored": {
 			target:             "a",
 			disableGate:        true,
@@ -232,8 +253,11 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 			}
 
 			result, status := pl.GeneratePlacements(tCtx, framework.NewCycleState(), target, placement)
+			if status.Code() != tt.wantStatus {
+				t.Fatalf("expected status %v, got %v", tt.wantStatus, status.AsError())
+			}
 			if !status.IsSuccess() {
-				t.Fatalf("unexpected status: %v", status.AsError())
+				return
 			}
 			got := make(map[string][]string)
 			for _, p := range result.Placements {
@@ -246,6 +270,251 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 				t.Errorf("unexpected placements (-want,+got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// The API does not reject CompositePodGroups that name each other as parent.
+// Placements for such groups are not defined, but generating them must return.
+func TestGeneratePlacementsPeerLimitParentCycle(t *testing.T) {
+	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+		features.GenericWorkload:                 true,
+		features.TopologyAwareWorkloadScheduling: true,
+		features.CompositePodGroup:               true,
+		features.PodGroupTopologyDistribution:    true,
+	})
+	_, tCtx := ktesting.NewTestContext(t)
+	compositePodGroups := []*schedulingv1beta1.CompositePodGroup{
+		labeled(compositeWithConstraints("cpg-a", "cpg-b"), "x"),
+		compositeWithConstraints("cpg-b", "cpg-a"),
+	}
+	podGroups := []*schedulingv1beta1.PodGroup{
+		childPodGroup("leaf", "cpg-a", peersConstraintFor("rack", 1, "x")),
+		rootPodGroup("peer", "x", peersConstraintFor("rack", 1, "x")),
+	}
+	snapshot := peerTestSnapshot(t, podGroups, compositePodGroups, []placedPod{{"leaf", "n1"}, {"peer", "n2"}}, nil)
+	fh, err := runtime.NewFramework(tCtx, nil, nil, runtime.WithSnapshotSharedLister(snapshot))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, err := New(tCtx, nil, fh, feature.NewSchedulerFeaturesFromGates(utilfeature.DefaultFeatureGate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	placement := &fwk.Placement{Name: initialChildTestPlacement}
+	for _, node := range childPlacementNodes() {
+		ni := framework.NewNodeInfo()
+		ni.SetNode(node)
+		placement.Nodes = append(placement.Nodes, ni)
+	}
+	// returns fails the test when fn is still running at the deadline, so that an unbounded walk does not hang the package.
+	returns := func(t *testing.T, fn func()) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			fn()
+		}()
+		select {
+		case <-done:
+		case <-time.After(30 * time.Second):
+			t.Fatal("did not return")
+		}
+	}
+
+	targets := map[string]fwk.PodGroupInfo{
+		"group outside the cycle": makePodGroupInfoFromPG(podGroups[1]),
+		"leaf under the cycle":    makePodGroupInfoFromPG(podGroups[0]),
+		"composite in the cycle":  makePodGroupInfoFromCPG(compositePodGroups[0]),
+		"its parent and child":    makePodGroupInfoFromCPG(compositePodGroups[1]),
+	}
+	for name, target := range targets {
+		t.Run(name, func(t *testing.T) {
+			returns(t, func() {
+				if _, status := pl.GeneratePlacements(tCtx, framework.NewCycleState(), target, placement); status.Code() == fwk.Error {
+					t.Errorf("unexpected status: %v", status.AsError())
+				}
+			})
+		})
+	}
+	// cpg-a and cpg-b are each a child of the other in the snapshot.
+	t.Run("leafPodGroupStates", func(t *testing.T) {
+		returns(t, func() {
+			for _, cpg := range compositePodGroups {
+				states, err := leafPodGroupStates(snapshot, fwk.CompositePodGroupKey(testNamespace, cpg.Name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(states) != 1 {
+					t.Errorf("%s: expected the state of the one leaf once, got %d states", cpg.Name, len(states))
+				}
+			}
+		})
+	})
+}
+
+// listWithoutObjectCounter counts the calls that look for groups without an API object.
+type listWithoutObjectCounter struct {
+	*cache.Snapshot
+	calls int
+}
+
+func (l *listWithoutObjectCounter) PodGroupStates() fwk.PodGroupStateLister {
+	return countingPodGroupStateLister{PodGroupStateLister: l.Snapshot.PodGroupStates(), counter: l}
+}
+
+type countingPodGroupStateLister struct {
+	fwk.PodGroupStateLister
+	counter *listWithoutObjectCounter
+}
+
+func (l countingPodGroupStateLister) ListWithoutObject(namespace string) []fwk.EntityKey {
+	l.counter.calls++
+	return l.PodGroupStateLister.ListWithoutObject(namespace)
+}
+
+// A namespace without a peer limit is the common case, and it must not pay for the peer evaluation.
+func TestGetPeerConstraintsWithoutPeerLimit(t *testing.T) {
+	tests := map[string]struct {
+		podGroups          []*schedulingv1beta1.PodGroup
+		compositePodGroups []*schedulingv1beta1.CompositePodGroup
+		wantEvaluated      bool
+	}{
+		"no distribution constraints": {
+			podGroups: []*schedulingv1beta1.PodGroup{rootPodGroup("a", "x"), rootPodGroup("b", "x", selfConstraint("rack"))},
+		},
+		"pod limit and child limit only": {
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("parent", "", childrenConstraint("rack", 1))},
+			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "x", podsConstraintFor("rack", 1)), labeled(childPodGroup("b", "parent"), "x")},
+		},
+		"peer limit on a PodGroup": {
+			podGroups:     []*schedulingv1beta1.PodGroup{rootPodGroup("a", "x"), rootPodGroup("b", "", peersConstraintFor("rack", 1, "x"))},
+			wantEvaluated: true,
+		},
+		"peer limit on a CompositePodGroup": {
+			compositePodGroups: []*schedulingv1beta1.CompositePodGroup{compositeWithConstraints("cpg", "", peersConstraintFor("rack", 1, "x"))},
+			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "x")},
+			wantEvaluated:      true,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+				features.GenericWorkload:                 true,
+				features.TopologyAwareWorkloadScheduling: true,
+				features.CompositePodGroup:               true,
+				features.PodGroupTopologyDistribution:    true,
+			})
+			_, tCtx := ktesting.NewTestContext(t)
+			// "gone" has a pod and no object, so it would count for every selector.
+			lister := &listWithoutObjectCounter{Snapshot: peerTestSnapshot(t, tt.podGroups, tt.compositePodGroups, []placedPod{{"a", "n1"}, {"gone", "n2"}}, nil)}
+			fh, err := runtime.NewFramework(tCtx, nil, nil, runtime.WithSnapshotSharedLister(lister))
+			if err != nil {
+				t.Fatal(err)
+			}
+			pl, err := New(tCtx, nil, fh, feature.NewSchedulerFeaturesFromGates(utilfeature.DefaultFeatureGate))
+			if err != nil {
+				t.Fatal(err)
+			}
+			own, blocked, err := pl.getPeerConstraints(makePodGroupInfoFromPG(tt.podGroups[0]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if own != nil {
+				t.Errorf("group a has no peer limit, got %+v", own)
+			}
+			if tt.wantEvaluated {
+				if lister.calls != 1 {
+					t.Errorf("expected one lookup of groups without an object, got %d", lister.calls)
+				}
+				return
+			}
+			if blocked != nil {
+				t.Errorf("expected no blocked domains, got %v", blocked)
+			}
+			if lister.calls != 0 {
+				t.Errorf("groups without an object were looked up %d times without a peer limit in the namespace", lister.calls)
+			}
+		})
+	}
+}
+
+// A group deleted under a parent that still has state stays linked to it, so the tree it
+// was part of does not count it as a peer.
+func TestPeerIndexObjectlessGroups(t *testing.T) {
+	c, _ := newChildPlacementCache(t, true)
+	tree := compositeWithConstraints("tree", "", peersConstraintFor("rack", 1, "x"))
+	mid := compositeWithConstraints("mid", "tree")
+	deletedLeaf := childPodGroup("leaf-old", "mid")
+	deletedChild := childPodGroup("pg-old", "tree")
+	deletedRoot := rootPodGroup("other-old", "")
+	orphan := labeled(childPodGroup("orphan", "never-created"), "y")
+	c.addComposite(tree)
+	c.addComposite(mid)
+	for _, pg := range []*schedulingv1beta1.PodGroup{deletedLeaf, deletedChild, deletedRoot, orphan, childPodGroup("pg-new", "tree"), rootPodGroup("plain", "y")} {
+		c.addPodGroup(pg)
+	}
+	c.bindPod("leaf-old-0", "leaf-old", "n1")
+	c.bindPod("pg-old-0", "pg-old", "n2")
+	c.bindPod("other-old-0", "other-old", "n3")
+	c.bindPod("unobserved-0", "unobserved", "n4")
+	c.cache.RemoveGenericPodGroup(c.logger, fwk.NewGenericCompositePodGroup(mid))
+	c.removePodGroup(deletedLeaf)
+	c.removePodGroup(deletedChild)
+	c.removePodGroup(deletedRoot)
+
+	snapshot := cache.NewEmptySnapshot()
+	if err := c.cache.UpdateSnapshot(c.logger, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	idx := newPeerIndex(snapshot, testNamespace)
+	idx.addObjectless(testNamespace)
+
+	treeKey := fwk.CompositePodGroupKey(testNamespace, "tree")
+	midKey := fwk.CompositePodGroupKey(testNamespace, "mid")
+	wantParents := map[string]*fwk.EntityKey{
+		"mid":        &treeKey,
+		"leaf-old":   &midKey,
+		"pg-old":     &treeKey,
+		"other-old":  nil,
+		"unobserved": nil,
+	}
+	gotParents := make(map[string]*fwk.EntityKey)
+	for _, g := range idx.groups {
+		if g.objectless {
+			gotParents[g.key.GetName()] = g.parent
+		}
+	}
+	if diff := cmp.Diff(wantParents, gotParents, cmp.Comparer(func(a, b fwk.EntityKey) bool { return a == b })); diff != "" {
+		t.Errorf("unexpected groups without an object and their parents (-want,+got):\n%s", diff)
+	}
+
+	selector, err := metav1.LabelSelectorAsSelector(&metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The selector can have matched the labels of the missing parent, which select the whole tree.
+	if !idx.matches(selector, idx.byKey[fwk.PodGroupKey(testNamespace, "orphan")]) {
+		t.Errorf("a group under a parent without an object must count for every selector")
+	}
+	if idx.matches(selector, idx.byKey[fwk.PodGroupKey(testNamespace, "pg-new")]) {
+		t.Errorf("a group whose ancestors all have an object must be selected by labels only")
+	}
+	selectedBy := func(owner fwk.EntityKey) []string {
+		var names []string
+		for _, g := range idx.selected(owner, selector) {
+			names = append(names, g.key.GetName())
+		}
+		slices.Sort(names)
+		return names
+	}
+	// No label matches. Groups without an object and the group under a parent without an object are
+	// selected because their labels are not known. "plain" has its object and its labels do not match.
+	if diff := cmp.Diff([]string{"orphan", "other-old", "unobserved"}, selectedBy(treeKey)); diff != "" {
+		t.Errorf("groups selected by the tree of the deleted groups (-want,+got):\n%s", diff)
+	}
+	// For a group outside the tree, the deleted subtree under mid counts once.
+	if diff := cmp.Diff([]string{"mid", "orphan", "other-old", "pg-old", "unobserved"}, selectedBy(fwk.PodGroupKey(testNamespace, "plain"))); diff != "" {
+		t.Errorf("groups selected by a group outside the tree (-want,+got):\n%s", diff)
 	}
 }
 
