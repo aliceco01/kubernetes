@@ -308,73 +308,94 @@ func validatePodGroupTemplate(pgt *scheduling.PodGroupTemplate, fldPath *field.P
 
 // validatePodGroupDistributionConstraints validates the distribution constraints of a PodGroup.
 // TopologyDistributionConstraint is shared with CompositePodGroup, so declarative tags on the
-// type cannot express which forms each kind accepts.
+// type cannot express which types each kind accepts.
 func validatePodGroupDistributionConstraints(constraints *scheduling.PodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
-	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, false)
+	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, podGroupDistributionTypes)
 }
 
 // validateCompositePodGroupDistributionConstraints validates the distribution constraints of a CompositePodGroup.
 func validateCompositePodGroupDistributionConstraints(constraints *scheduling.CompositePodGroupSchedulingConstraints, fldPath *field.Path) field.ErrorList {
-	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, true)
+	return validateDistributionConstraints(constraints.Distribution, constraints.Topology, fldPath, compositePodGroupDistributionTypes)
 }
 
-// validateDistributionConstraints requires exactly one limit per constraint and allows at most
-// one constraint of each form. A child limit (maxGroupsPerDomain without groupSelector) is
-// only valid on a CompositePodGroup, and a pod limit (maxPodsPerDomain) only on a PodGroup.
-// Neither may use the key of a topology constraint.
-func validateDistributionConstraints(constraints []scheduling.TopologyDistributionConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, composite bool) field.ErrorList {
+var (
+	podGroupDistributionTypes = sets.New(
+		scheduling.TopologyDistributionPeerGroups,
+		scheduling.TopologyDistributionPods,
+	)
+	compositePodGroupDistributionTypes = sets.New(
+		scheduling.TopologyDistributionChildGroups,
+		scheduling.TopologyDistributionPeerGroups,
+	)
+)
+
+// validateDistributionConstraints checks that each constraint has a type its kind accepts and
+// sets exactly the fields of that type. A ChildGroups or Pods constraint may not use the key
+// of a topology constraint.
+// A missing or unknown type and a repeated type are rejected by declarative validation.
+func validateDistributionConstraints(constraints []scheduling.TopologyDistributionConstraint, topology []scheduling.TopologyConstraint, fldPath *field.Path, supported sets.Set[scheduling.TopologyDistributionType]) field.ErrorList {
 	var allErrs field.ErrorList
-	var childSeen, podSeen, peerSeen bool
 	for i, c := range constraints {
 		idxPath := fldPath.Index(i)
-		switch {
-		case c.MaxGroupsPerDomain == nil && c.MaxPodsPerDomain == nil:
-			allErrs = append(allErrs, field.Required(idxPath, "one of maxGroupsPerDomain and maxPodsPerDomain must be set"))
-		case c.MaxGroupsPerDomain != nil && c.MaxPodsPerDomain != nil:
-			allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "may not be set together with maxGroupsPerDomain"))
-		case c.MaxPodsPerDomain != nil:
-			if composite {
-				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "only valid on a PodGroup"))
-				break
-			}
-			if podSeen {
-				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxPodsPerDomain"), "at most one constraint may set maxPodsPerDomain"))
-			}
-			podSeen = true
-			// The topology constraint puts all pods in one domain of its key, so a limit on the
-			// pods per domain of that key either can't hold or changes nothing.
-			for _, t := range topology {
-				if t.Key == c.Key {
-					allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the topology constraint"))
-				}
-			}
-		case c.GroupSelector == nil:
-			if !composite {
-				allErrs = append(allErrs, field.Required(idxPath.Child("groupSelector"), "required with maxGroupsPerDomain on a PodGroup, which has no children"))
-				break
-			}
-			if childSeen {
-				allErrs = append(allErrs, field.Forbidden(idxPath.Child("maxGroupsPerDomain"), "at most one constraint may set maxGroupsPerDomain without groupSelector"))
-			}
-			childSeen = true
-			// All children in one domain of a key and in different domains of it can't both hold
-			// with maxGroupsPerDomain 1, and the limit is redundant otherwise.
-			for _, t := range topology {
-				if t.Key == c.Key {
-					allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the topology constraint"))
-				}
+		groupsPath := idxPath.Child("maxGroupsPerDomain")
+		podsPath := idxPath.Child("maxPodsPerDomain")
+		selectorPath := idxPath.Child("groupSelector")
+		switch c.Type {
+		case scheduling.TopologyDistributionChildGroups, scheduling.TopologyDistributionPeerGroups, scheduling.TopologyDistributionPods:
+			if !supported.Has(c.Type) {
+				allErrs = append(allErrs, field.NotSupported(idxPath.Child("type"), c.Type, sets.List(supported)))
+				continue
 			}
 		default:
-			if peerSeen {
-				allErrs = append(allErrs, field.Forbidden(idxPath.Child("groupSelector"), "at most one constraint may set groupSelector"))
-			}
-			peerSeen = true
+			continue
 		}
-		if c.GroupSelector != nil {
+		forbidden := fmt.Sprintf("may not be set when type is %s", c.Type)
+		// sameKeyAsTopology is checked for the types that spread within the group. The topology
+		// constraint puts the whole group in one domain of its key, so a limit on the children or
+		// pods per domain of that key either can't hold or changes nothing.
+		sameKeyAsTopology := false
+		switch c.Type {
+		case scheduling.TopologyDistributionChildGroups:
 			if c.MaxGroupsPerDomain == nil {
-				allErrs = append(allErrs, field.Forbidden(idxPath.Child("groupSelector"), "only valid together with maxGroupsPerDomain"))
+				allErrs = append(allErrs, field.Required(groupsPath, "required when type is ChildGroups"))
+			}
+			if c.MaxPodsPerDomain != nil {
+				allErrs = append(allErrs, field.Forbidden(podsPath, forbidden))
+			}
+			if c.GroupSelector != nil {
+				allErrs = append(allErrs, field.Forbidden(selectorPath, forbidden))
+			}
+			sameKeyAsTopology = true
+		case scheduling.TopologyDistributionPeerGroups:
+			if c.MaxGroupsPerDomain == nil {
+				allErrs = append(allErrs, field.Required(groupsPath, "required when type is PeerGroups"))
+			}
+			if c.MaxPodsPerDomain != nil {
+				allErrs = append(allErrs, field.Forbidden(podsPath, forbidden))
+			}
+			// An empty selector is valid and selects every group in the namespace.
+			if c.GroupSelector == nil {
+				allErrs = append(allErrs, field.Required(selectorPath, "required when type is PeerGroups"))
 			} else {
-				allErrs = append(allErrs, metav1validation.ValidateLabelSelector(c.GroupSelector, metav1validation.LabelSelectorValidationOptions{}, idxPath.Child("groupSelector"))...)
+				allErrs = append(allErrs, metav1validation.ValidateLabelSelector(c.GroupSelector, metav1validation.LabelSelectorValidationOptions{}, selectorPath)...)
+			}
+		case scheduling.TopologyDistributionPods:
+			if c.MaxGroupsPerDomain != nil {
+				allErrs = append(allErrs, field.Forbidden(groupsPath, forbidden))
+			}
+			if c.MaxPodsPerDomain == nil {
+				allErrs = append(allErrs, field.Required(podsPath, "required when type is Pods"))
+			}
+			if c.GroupSelector != nil {
+				allErrs = append(allErrs, field.Forbidden(selectorPath, forbidden))
+			}
+			sameKeyAsTopology = true
+		}
+		if sameKeyAsTopology {
+			for _, t := range topology {
+				if t.Key == c.Key {
+					allErrs = append(allErrs, field.Invalid(idxPath.Child("key"), c.Key, "must differ from the key of the topology constraint"))
+				}
 			}
 		}
 	}

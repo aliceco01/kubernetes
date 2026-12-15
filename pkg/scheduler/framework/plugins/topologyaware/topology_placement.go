@@ -378,7 +378,7 @@ func (pl *TopologyPlacement) getTopologyKey(pgi fwk.PodGroupInfo) (string, bool)
 
 // isChildLimit reports whether c limits the direct children of a CompositePodGroup.
 func isChildLimit(c schedulingv1beta1.TopologyDistributionConstraint) bool {
-	return c.MaxGroupsPerDomain != nil && c.GroupSelector == nil
+	return c.Type == schedulingv1beta1.TopologyDistributionChildGroups && c.MaxGroupsPerDomain != nil
 }
 
 // getChildPlacementConstraint returns the child limit of the group's parent, if any,

@@ -112,6 +112,9 @@ func init() {
 			"spec.schedulingConstraints.distribution": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
+			"spec.schedulingConstraints.distribution[*]": {
+				{ErrorType: "FieldValueDuplicate"},
+			},
 			"spec.schedulingConstraints.distribution[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
@@ -121,6 +124,10 @@ func init() {
 			},
 			"spec.schedulingConstraints.distribution[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
+			},
+			"spec.schedulingConstraints.distribution[*].type": {
+				{ErrorType: "FieldValueNotSupported"},
+				{ErrorType: "FieldValueRequired"},
 			},
 			"spec.schedulingConstraints.topology": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},

@@ -167,11 +167,11 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableTopologyAwareScheduling: true,
 		},
 		"pgt too many distribution constraints": {
-			input:                         mkValidWorkload(setPGTDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			input:                         mkValidWorkload(setPGTDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), childLimit("zone", 1))),
 			enableTopologyAwareScheduling: true,
 			expectedErrs: field.ErrorList{
 				field.TooMany(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("type"), scheduling.TopologyDistributionChildGroups, []string{"PeerGroups", "Pods"}).MarkFromImperative(),
 			},
 		},
 		"pgt distribution constraint with maxPodsPerDomain below minimum": {
@@ -183,6 +183,16 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input:                         mkValidWorkload(setPGTDistributionConstraints(peerLimit("rack", 0))),
 			enableTopologyAwareScheduling: true,
 			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
+		},
+		"pgt distribution constraint without type": {
+			input:                         mkValidWorkload(setPGTDistributionConstraints(scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("type"), "")},
+		},
+		"pgt distribution constraints with the same type": {
+			input:                         mkValidWorkload(setPGTDistributionConstraints(podLimit("rack", 1), podLimit("zone", 1))),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Duplicate(field.NewPath("spec", "podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(1), nil)},
 		},
 		"pgt distribution constraint with empty key": {
 			input:                         mkValidWorkload(setPGTDistributionConstraints(podLimit("", 1))),
@@ -761,12 +771,12 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableCompositePodGroup:       true,
 		},
 		"nested pgt too many distribution constraints": {
-			input:                         mkValidWorkload(setNestedPGTDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			input:                         mkValidWorkload(setNestedPGTDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), childLimit("zone", 1))),
 			enableTopologyAwareScheduling: true,
 			enableCompositePodGroup:       true,
 			expectedErrs: field.ErrorList{
 				field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("type"), scheduling.TopologyDistributionChildGroups, []string{"PeerGroups", "Pods"}).MarkFromImperative(),
 			},
 		},
 		"nested pgt distribution constraint with maxPodsPerDomain below minimum": {
@@ -780,6 +790,18 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableTopologyAwareScheduling: true,
 			enableCompositePodGroup:       true,
 			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("maxGroupsPerDomain"), nil, "").WithOrigin("minimum")},
+		},
+		"nested pgt distribution constraint without type": {
+			input:                         mkValidWorkload(setNestedPGTDistributionConstraints(scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)})),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("type"), "")},
+		},
+		"nested pgt distribution constraints with the same type": {
+			input:                         mkValidWorkload(setNestedPGTDistributionConstraints(podLimit("rack", 1), podLimit("zone", 1))),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs:                  field.ErrorList{field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("podGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(1), nil)},
 		},
 		"nested pgt distribution constraint with empty key": {
 			input:                         mkValidWorkload(setNestedPGTDistributionConstraints(podLimit("", 1))),
@@ -944,12 +966,12 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableCompositePodGroup:       true,
 		},
 		"cpgt too many distribution constraints": {
-			input:                         mkValidWorkload(setCPGTDistributionConstraints(childLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			input:                         mkValidWorkload(setCPGTDistributionConstraints(childLimit("rack", 1), peerLimit("rack", 1), podLimit("zone", 1))),
 			enableTopologyAwareScheduling: true,
 			enableCompositePodGroup:       true,
 			expectedErrs: field.ErrorList{
 				field.TooMany(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(2).Child("type"), scheduling.TopologyDistributionPods, []string{"ChildGroups", "PeerGroups"}).MarkFromImperative(),
 			},
 		},
 		"cpgt distribution constraint with maxGroupsPerDomain below minimum": {
@@ -964,8 +986,20 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableCompositePodGroup:       true,
 			expectedErrs: field.ErrorList{
 				field.Invalid(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
-				field.Forbidden(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionPods, []string{"ChildGroups", "PeerGroups"}).MarkFromImperative(),
 			},
+		},
+		"cpgt distribution constraint without type": {
+			input:                         mkValidWorkload(setCPGTDistributionConstraints(scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)})),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(0).Child("type"), "")},
+		},
+		"cpgt distribution constraints with the same type": {
+			input:                         mkValidWorkload(setCPGTDistributionConstraints(childLimit("rack", 1), childLimit("zone", 1))),
+			enableTopologyAwareScheduling: true,
+			enableCompositePodGroup:       true,
+			expectedErrs:                  field.ErrorList{field.Duplicate(field.NewPath("spec", "compositePodGroupTemplates").Index(0).Child("schedulingConstraints", "distribution").Index(1), nil)},
 		},
 		"cpgt distribution constraint with empty key": {
 			input:                         mkValidWorkload(setCPGTDistributionConstraints(childLimit("", 1))),
@@ -2658,15 +2692,16 @@ func setNestedPGTDistributionConstraints(constraints ...scheduling.TopologyDistr
 }
 
 func podLimit(key string, maxPods int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
 }
 
 func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
 func peerLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
 	return scheduling.TopologyDistributionConstraint{
+		Type:               scheduling.TopologyDistributionPeerGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": "foo"}},

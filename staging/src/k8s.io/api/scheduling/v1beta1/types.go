@@ -840,15 +840,18 @@ type PodGroupSchedulingConstraints struct {
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
 
 	// distribution limits how many groups or pods are placed in the same topology domain.
-	// At most one constraint of each form can be specified: a pod limit and a peer limit.
+	// At most one constraint of each type can be specified. A PodGroup accepts the types
+	// PeerGroups and Pods.
 	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
 	//
 	// +featureGate=PodGroupTopologyDistribution
 	// +optional
 	// +k8s:optional
 	// +k8s:maxItems=2
-	// +listType=atomic
-	// +k8s:listType=atomic
+	// +listType=map
+	// +listMapKey=type
+	// +k8s:listType=map
+	// +k8s:listMapKey=type
 	Distribution []TopologyDistributionConstraint `json:"distribution,omitempty" protobuf:"bytes,2,rep,name=distribution"`
 }
 
@@ -868,8 +871,19 @@ type TopologyConstraint struct {
 }
 
 // TopologyDistributionConstraint limits how many groups or pods are placed in the
-// same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.
+// same domain of a node label. The type field selects what is counted and which of the
+// other fields must be set.
 type TopologyDistributionConstraint struct {
+	// type selects what the constraint counts in a domain of key.
+	// - "ChildGroups" counts the direct children of this CompositePodGroup.
+	//   Only valid on a CompositePodGroup.
+	// - "PeerGroups" counts this group and the groups selected by groupSelector.
+	// - "Pods" counts the pods of this PodGroup. Only valid on a PodGroup.
+	//
+	// +required
+	// +k8s:required
+	Type TopologyDistributionType `json:"type" protobuf:"bytes,1,opt,name=type,casttype=TopologyDistributionType"`
+
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
 	// so the pods the constraint applies to cannot be scheduled onto them.
@@ -877,40 +891,53 @@ type TopologyDistributionConstraint struct {
 	// +required
 	// +k8s:required
 	// +k8s:format=k8s-label-key
-	Key string `json:"key" protobuf:"bytes,1,opt,name=key"`
+	Key string `json:"key" protobuf:"bytes,2,opt,name=key"`
 
 	// maxGroupsPerDomain is the maximum number of groups that may have pods in the same
 	// domain of key.
-	// Without groupSelector it counts the direct children of this CompositePodGroup, and
-	// each child is placed in a single domain of key. 1 places each child in a
-	// domain of its own. This form is only valid on a CompositePodGroup.
-	// With groupSelector it counts this group and the selected groups, and this group is
-	// placed in a single domain of key.
+	// With type ChildGroups each child is placed in a single domain of key, and 1 places
+	// each child in a domain of its own.
+	// With type PeerGroups this group is placed in a single domain of key.
+	// Required when type is ChildGroups or PeerGroups, forbidden otherwise.
 	//
 	// +optional
 	// +k8s:optional
 	// +k8s:minimum=1
-	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,2,opt,name=maxGroupsPerDomain"`
+	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxGroupsPerDomain"`
 
 	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
 	// the same domain of key. 1 places each pod in a domain of its own.
-	// Only valid on a PodGroup.
+	// Required when type is Pods, forbidden otherwise.
 	//
 	// +optional
 	// +k8s:optional
 	// +k8s:minimum=1
-	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,3,opt,name=maxPodsPerDomain"`
+	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty" protobuf:"varint,4,opt,name=maxPodsPerDomain"`
 
 	// groupSelector selects the PodGroups and CompositePodGroups in the namespace of
 	// this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
 	// common parent. The limit also applies to a selected group that is
-	// scheduled after this one.
-	// Only valid together with maxGroupsPerDomain.
+	// scheduled after this one. An empty selector selects every group in the namespace.
+	// Required when type is PeerGroups, forbidden otherwise.
 	//
 	// +optional
 	// +k8s:optional
-	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,4,opt,name=groupSelector"`
+	GroupSelector *metav1.LabelSelector `json:"groupSelector,omitempty" protobuf:"bytes,5,opt,name=groupSelector"`
 }
+
+// TopologyDistributionType selects what a TopologyDistributionConstraint counts.
+// +enum
+// +k8s:enum
+type TopologyDistributionType string
+
+const (
+	// TopologyDistributionChildGroups counts the direct children of a CompositePodGroup.
+	TopologyDistributionChildGroups TopologyDistributionType = "ChildGroups"
+	// TopologyDistributionPeerGroups counts the group and the groups its selector selects.
+	TopologyDistributionPeerGroups TopologyDistributionType = "PeerGroups"
+	// TopologyDistributionPods counts the pods of a PodGroup.
+	TopologyDistributionPods TopologyDistributionType = "Pods"
+)
 
 // CompositePodGroupSchedulingPolicy defines the scheduling configuration for a CompositePodGroup.
 // Exactly one policy must be set.
@@ -1017,15 +1044,18 @@ type CompositePodGroupSchedulingConstraints struct {
 	Topology []TopologyConstraint `json:"topology,omitempty" protobuf:"bytes,1,rep,name=topology"`
 
 	// distribution limits how many groups or pods are placed in the same topology domain.
-	// At most one constraint of each form can be specified: a child limit and a peer limit.
+	// At most one constraint of each type can be specified. A CompositePodGroup accepts the
+	// types ChildGroups and PeerGroups.
 	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
 	//
 	// +featureGate=PodGroupTopologyDistribution
 	// +optional
 	// +k8s:optional
 	// +k8s:maxItems=2
-	// +listType=atomic
-	// +k8s:listType=atomic
+	// +listType=map
+	// +listMapKey=type
+	// +k8s:listType=map
+	// +k8s:listMapKey=type
 	Distribution []TopologyDistributionConstraint `json:"distribution,omitempty" protobuf:"bytes,2,rep,name=distribution"`
 }
 

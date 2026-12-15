@@ -26,7 +26,7 @@ import (
 )
 
 func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
 func TestValidatePodGroupTopologyDistribution(t *testing.T) {
@@ -53,17 +53,30 @@ func TestValidatePodGroupTopologyDistribution(t *testing.T) {
 			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 2)},
 			want:         field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
 		},
-		"neither limit set": {
-			distribution: []scheduling.TopologyDistributionConstraint{{Key: "rack"}},
-			want:         field.ErrorList{field.Required(path.Index(0), "")},
+		"ChildGroups without maxGroupsPerDomain": {
+			distribution: []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionChildGroups, Key: "rack"}},
+			want:         field.ErrorList{field.Required(path.Index(0).Child("maxGroupsPerDomain"), "")},
 		},
-		"both limits set": {
-			distribution: []scheduling.TopologyDistributionConstraint{{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}},
-			want:         field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
+		"ChildGroups with maxPodsPerDomain": {
+			distribution: []scheduling.TopologyDistributionConstraint{{
+				Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1),
+			}},
+			want: field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
 		},
-		"two child limits": {
-			distribution: []scheduling.TopologyDistributionConstraint{childLimit("block", 1), childLimit("rack", 1)},
-			want:         field.ErrorList{field.Forbidden(path.Index(1).Child("maxGroupsPerDomain"), "")},
+		"ChildGroups with only maxPodsPerDomain": {
+			distribution: []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}},
+			want: field.ErrorList{
+				field.Required(path.Index(0).Child("maxGroupsPerDomain"), ""),
+				field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), ""),
+			},
+		},
+		// A missing or unknown type is rejected by declarative validation, which also reports
+		// the other fields of the entry.
+		"type missing": {
+			distribution: []scheduling.TopologyDistributionConstraint{{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}},
+		},
+		"unknown type": {
+			distribution: []scheduling.TopologyDistributionConstraint{{Type: "Racks", Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}},
 		},
 	}
 	for name, tc := range cpgTests {
@@ -80,10 +93,10 @@ func TestValidatePodGroupTopologyDistribution(t *testing.T) {
 		want         field.ErrorList
 	}{
 		"topology only": {},
-		// A PodGroup has no children, so maxGroupsPerDomain needs a groupSelector.
+		// A PodGroup has no children.
 		"child limit is rejected": {
 			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
-			want:         field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
+			want:         field.ErrorList{field.NotSupported[string](path.Index(0).Child("type"), nil, nil)},
 		},
 	}
 	for name, tc := range pgTests {
@@ -97,7 +110,7 @@ func TestValidatePodGroupTopologyDistribution(t *testing.T) {
 }
 
 func TestValidateWorkloadTemplateDistribution(t *testing.T) {
-	podLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	podLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
 	// The workload has a top-level PodGroupTemplate and a CompositePodGroupTemplate with a
 	// nested PodGroupTemplate, each with the given distribution constraints.
 	workloadWith := func(pgt, cpgt, nested []scheduling.TopologyDistributionConstraint) *scheduling.Workload {
@@ -128,23 +141,23 @@ func TestValidateWorkloadTemplateDistribution(t *testing.T) {
 		workload *scheduling.Workload
 		want     field.ErrorList
 	}{
-		"each template with the form its kind accepts": {
+		"each template with a type its kind accepts": {
 			workload: workloadWith(
 				[]scheduling.TopologyDistributionConstraint{podLimit},
 				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 				[]scheduling.TopologyDistributionConstraint{podLimit},
 			),
 		},
-		"each template with the form of the other kind": {
+		"each template with a type of the other kind": {
 			workload: workloadWith(
 				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 				[]scheduling.TopologyDistributionConstraint{podLimit},
 				[]scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
 			),
 			want: field.ErrorList{
-				field.Required(pgtPath.Index(0).Child("groupSelector"), ""),
-				field.Forbidden(cpgtPath.Index(0).Child("maxPodsPerDomain"), ""),
-				field.Required(nestedPath.Index(0).Child("groupSelector"), ""),
+				field.NotSupported[string](pgtPath.Index(0).Child("type"), nil, nil),
+				field.NotSupported[string](cpgtPath.Index(0).Child("type"), nil, nil),
+				field.NotSupported[string](nestedPath.Index(0).Child("type"), nil, nil),
 			},
 		},
 		"child limit on the topology key of a template": {
@@ -167,7 +180,8 @@ func TestValidateWorkloadTemplateDistribution(t *testing.T) {
 		"peer limit on the topology key of a template": {
 			workload: func() *scheduling.Workload {
 				peerLimit := scheduling.TopologyDistributionConstraint{
-					Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1),
+					Type: scheduling.TopologyDistributionPeerGroups,
+					Key:  "rack", MaxGroupsPerDomain: ptr.To[int32](1),
 					GroupSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}},
 				}
 				w := workloadWith([]scheduling.TopologyDistributionConstraint{peerLimit}, nil, nil)

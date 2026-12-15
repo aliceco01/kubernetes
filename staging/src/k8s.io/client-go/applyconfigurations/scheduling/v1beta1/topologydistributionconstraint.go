@@ -19,6 +19,7 @@ limitations under the License.
 package v1beta1
 
 import (
+	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
 	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
 )
 
@@ -26,29 +27,35 @@ import (
 // with apply.
 //
 // TopologyDistributionConstraint limits how many groups or pods are placed in the
-// same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.
+// same domain of a node label. The type field selects what is counted and which of the
+// other fields must be set.
 type TopologyDistributionConstraintApplyConfiguration struct {
+	// type selects what the constraint counts in a domain of key.
+	// - "ChildGroups" counts the direct children of this CompositePodGroup.
+	// Only valid on a CompositePodGroup.
+	// - "PeerGroups" counts this group and the groups selected by groupSelector.
+	// - "Pods" counts the pods of this PodGroup. Only valid on a PodGroup.
+	Type *schedulingv1beta1.TopologyDistributionType `json:"type,omitempty"`
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
 	// so the pods the constraint applies to cannot be scheduled onto them.
 	Key *string `json:"key,omitempty"`
 	// maxGroupsPerDomain is the maximum number of groups that may have pods in the same
 	// domain of key.
-	// Without groupSelector it counts the direct children of this CompositePodGroup, and
-	// each child is placed in a single domain of key. 1 places each child in a
-	// domain of its own. This form is only valid on a CompositePodGroup.
-	// With groupSelector it counts this group and the selected groups, and this group is
-	// placed in a single domain of key.
+	// With type ChildGroups each child is placed in a single domain of key, and 1 places
+	// each child in a domain of its own.
+	// With type PeerGroups this group is placed in a single domain of key.
+	// Required when type is ChildGroups or PeerGroups, forbidden otherwise.
 	MaxGroupsPerDomain *int32 `json:"maxGroupsPerDomain,omitempty"`
 	// maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
 	// the same domain of key. 1 places each pod in a domain of its own.
-	// Only valid on a PodGroup.
+	// Required when type is Pods, forbidden otherwise.
 	MaxPodsPerDomain *int32 `json:"maxPodsPerDomain,omitempty"`
 	// groupSelector selects the PodGroups and CompositePodGroups in the namespace of
 	// this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
 	// common parent. The limit also applies to a selected group that is
-	// scheduled after this one.
-	// Only valid together with maxGroupsPerDomain.
+	// scheduled after this one. An empty selector selects every group in the namespace.
+	// Required when type is PeerGroups, forbidden otherwise.
 	GroupSelector *v1.LabelSelectorApplyConfiguration `json:"groupSelector,omitempty"`
 }
 
@@ -56,6 +63,14 @@ type TopologyDistributionConstraintApplyConfiguration struct {
 // apply.
 func TopologyDistributionConstraint() *TopologyDistributionConstraintApplyConfiguration {
 	return &TopologyDistributionConstraintApplyConfiguration{}
+}
+
+// WithType sets the Type field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Type field is set to the value of the last call.
+func (b *TopologyDistributionConstraintApplyConfiguration) WithType(value schedulingv1beta1.TopologyDistributionType) *TopologyDistributionConstraintApplyConfiguration {
+	b.Type = &value
+	return b
 }
 
 // WithKey sets the Key field in the declarative configuration to the given value

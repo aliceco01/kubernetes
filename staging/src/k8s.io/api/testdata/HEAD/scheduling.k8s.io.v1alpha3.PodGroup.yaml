@@ -55,8 +55,9 @@ spec:
         matchLabels:
           matchLabelsKey: matchLabelsValue
       key: keyValue
-      maxGroupsPerDomain: 2
-      maxPodsPerDomain: 3
+      maxGroupsPerDomain: 3
+      maxPodsPerDomain: 4
+      type: typeValue
     topology:
     - key: keyValue
   schedulingPolicy:

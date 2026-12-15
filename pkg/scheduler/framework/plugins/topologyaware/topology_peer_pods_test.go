@@ -43,6 +43,7 @@ import (
 
 func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1beta1.TopologyDistributionConstraint {
 	return schedulingv1beta1.TopologyDistributionConstraint{
+		Type:               schedulingv1beta1.TopologyDistributionPeerGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},
@@ -51,6 +52,7 @@ func peersConstraintFor(key string, maxGroups int32, app string) schedulingv1bet
 
 func podsConstraintFor(key string, maxPods int32) schedulingv1beta1.TopologyDistributionConstraint {
 	return schedulingv1beta1.TopologyDistributionConstraint{
+		Type:             schedulingv1beta1.TopologyDistributionPods,
 		Key:              key,
 		MaxPodsPerDomain: ptr.To(maxPods),
 	}
@@ -73,6 +75,71 @@ func rootPodGroup(name, app string, constraints ...any) *schedulingv1beta1.PodGr
 func labeled[T metav1.Object](obj T, app string) T {
 	obj.SetLabels(map[string]string{"app": app})
 	return obj
+}
+
+// The type of a constraint decides which limit it is. The other fields do not.
+func TestDistributionTypeDispatch(t *testing.T) {
+	one := ptr.To[int32](1)
+	selector := &metav1.LabelSelector{}
+	tests := map[string]struct {
+		constraint                    schedulingv1beta1.TopologyDistributionConstraint
+		wantChild, wantPeer, wantPods bool
+	}{
+		"ChildGroups": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: one},
+			wantChild:  true,
+		},
+		"ChildGroups with a selector": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: one, GroupSelector: selector},
+			wantChild:  true,
+		},
+		"PeerGroups with an empty selector": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: one, GroupSelector: selector},
+			wantPeer:   true,
+		},
+		"PeerGroups without a selector": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: one},
+			wantPeer:   true,
+		},
+		"Pods": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: one},
+			wantPods:   true,
+		},
+		"Pods with maxGroupsPerDomain and a selector": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
+			wantPods:   true,
+		},
+		"no type": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
+		},
+		"unknown type": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
+		},
+		// A stored constraint always has the limit of its type. Without it the constraint is ignored.
+		"PeerGroups without maxGroupsPerDomain": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxPodsPerDomain: one, GroupSelector: selector},
+		},
+		"Pods without maxPodsPerDomain": {
+			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: one},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			distribution := []schedulingv1beta1.TopologyDistributionConstraint{tt.constraint}
+			if got := isChildLimit(tt.constraint); got != tt.wantChild {
+				t.Errorf("isChildLimit: expected %v, got %v", tt.wantChild, got)
+			}
+			if got := peersConstraint(distribution) != nil; got != tt.wantPeer {
+				t.Errorf("peersConstraint: expected %v, got %v", tt.wantPeer, got)
+			}
+			pg := &schedulingv1beta1.PodGroup{Spec: schedulingv1beta1.PodGroupSpec{
+				SchedulingConstraints: &schedulingv1beta1.PodGroupSchedulingConstraints{Distribution: distribution},
+			}}
+			if got := podsConstraint(pg) != nil; got != tt.wantPods {
+				t.Errorf("podsConstraint: expected %v, got %v", tt.wantPods, got)
+			}
+		})
+	}
 }
 
 func TestGeneratePlacementsPeerLimit(t *testing.T) {
@@ -104,6 +171,17 @@ func TestGeneratePlacementsPeerLimit(t *testing.T) {
 			podGroups:          []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", peersConstraintFor("rack", 1, "x")), rootPodGroup("b", "y"), rootPodGroup("c", "")},
 			placedPods:         []placedPod{{"b", "n1"}, {"c", "n2"}},
 			wantPlacementNodes: map[string][]string{"r1": {"n1"}, "r2": {"n2"}, "r3": {"n3"}, "r4": {"n4"}},
+		},
+		"an empty selector selects every group in the namespace": {
+			target: "a",
+			podGroups: []*schedulingv1beta1.PodGroup{
+				rootPodGroup("a", "", schedulingv1beta1.TopologyDistributionConstraint{
+					Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+				}),
+				rootPodGroup("b", "y"), rootPodGroup("c", ""),
+			},
+			placedPods:         []placedPod{{"b", "n1"}, {"c", "n2"}},
+			wantPlacementNodes: map[string][]string{"r3": {"n3"}, "r4": {"n4"}},
 		},
 		"maxGroupsPerDomain 2: a domain with one selected group stays open": {
 			target:             "a",

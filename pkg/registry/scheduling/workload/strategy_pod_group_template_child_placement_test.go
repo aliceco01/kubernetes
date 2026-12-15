@@ -29,7 +29,7 @@ import (
 )
 
 func TestDropDisabledPodGroupTopologyDistributionPodGroupTemplateFields(t *testing.T) {
-	podLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	podLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
 	// The workload has a top-level leaf template and one nested in a composite template,
 	// both with a topology constraint and the given distribution constraints.
 	workloadWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.Workload {

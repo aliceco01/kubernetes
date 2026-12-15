@@ -299,8 +299,18 @@ func Validate_CompositePodGroupSchedulingConstraints(
 			if earlyReturn {
 				return // do not proceed
 			}
+			// lists with map semantics require unique keys
+			if e := validate.ValSliceUnique(ctx, op, fldPath, obj, oldObj,
+				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+					return a.Type == b.Type
+				}); len(e) != 0 {
+				errs = append(errs, e...)
+			}
 			// iterate the list and call the type's validation function
-			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologyDistributionConstraint); len(e) != 0 {
+			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj,
+				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+					return a.Type == b.Type
+				}, validate.SemanticDeepEqual, Validate_TopologyDistributionConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
@@ -1482,8 +1492,18 @@ func Validate_PodGroupSchedulingConstraints(
 			if earlyReturn {
 				return // do not proceed
 			}
+			// lists with map semantics require unique keys
+			if e := validate.ValSliceUnique(ctx, op, fldPath, obj, oldObj,
+				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+					return a.Type == b.Type
+				}); len(e) != 0 {
+				errs = append(errs, e...)
+			}
 			// iterate the list and call the type's validation function
-			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj, nil, nil, Validate_TopologyDistributionConstraint); len(e) != 0 {
+			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj,
+				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+					return a.Type == b.Type
+				}, validate.SemanticDeepEqual, Validate_TopologyDistributionConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
@@ -2383,6 +2403,37 @@ func Validate_TopologyDistributionConstraint(
 	ctx context.Context, op operation.Operation, fldPath *field.Path,
 	obj, oldObj *TopologyDistributionConstraint) (errs field.ErrorList) {
 
+	{ // field TopologyDistributionConstraint.Type
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *TopologyDistributionType,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.RequiredValue(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				errs = append(errs, e...)
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			// call the type's validation function
+			errs = append(errs, Validate_TopologyDistributionType(ctx, op, fldPath, obj, oldObj)...)
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *TopologyDistributionConstraint) *TopologyDistributionType {
+				return &oldObj.Type
+			})
+		errs = append(errs, fn(fldPath.Child("type"), &obj.Type, oldVal, oldObj != nil)...)
+	}
+
 	{ // field TopologyDistributionConstraint.Key
 		fn := func(
 			fldPath *field.Path,
@@ -2503,6 +2554,21 @@ func Validate_TopologyDistributionConstraint(
 				return oldObj.GroupSelector
 			})
 		errs = append(errs, fn(fldPath.Child("groupSelector"), obj.GroupSelector, oldVal, oldObj != nil)...)
+	}
+
+	return errs
+}
+
+var symbolsForTopologyDistributionType = sets.New(TopologyDistributionChildGroups, TopologyDistributionPeerGroups, TopologyDistributionPods)
+
+// Validate_TopologyDistributionType validates an instance of TopologyDistributionType according
+// to declarative validation rules in the API schema.
+func Validate_TopologyDistributionType(
+	ctx context.Context, op operation.Operation, fldPath *field.Path,
+	obj, oldObj *TopologyDistributionType) (errs field.ErrorList) {
+
+	if e := validate.Enum(ctx, op, fldPath, obj, oldObj, symbolsForTopologyDistributionType, nil); len(e) != 0 {
+		errs = append(errs, e...)
 	}
 
 	return errs

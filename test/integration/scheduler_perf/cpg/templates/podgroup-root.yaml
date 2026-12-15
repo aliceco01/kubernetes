@@ -19,11 +19,13 @@ spec:
   schedulingConstraints:
     distribution:
     {{- with .podsTopologyKey }}
-    - key: {{ . }}
+    - type: Pods
+      key: {{ . }}
       maxPodsPerDomain: {{ or $.maxPodsPerDomain 1 }}
     {{- end }}
     {{- with .peersTopologyKey }}
-    - key: {{ . }}
+    - type: PeerGroups
+      key: {{ . }}
       maxGroupsPerDomain: 1
       groupSelector:
         matchLabels:

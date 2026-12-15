@@ -45,6 +45,7 @@ const testNamespace = "default"
 
 func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologyDistributionConstraint {
 	return schedulingv1beta1.TopologyDistributionConstraint{
+		Type:               schedulingv1beta1.TopologyDistributionChildGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 	}

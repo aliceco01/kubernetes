@@ -30,7 +30,7 @@ import (
 
 func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 	// Validation rejects a child limit on a PodGroup, but with the gate off it must be dropped before that.
-	rackChildLimit := scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+	rackChildLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
 	podGroupWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
 		return &scheduling.PodGroup{Spec: scheduling.PodGroupSpec{
 			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{

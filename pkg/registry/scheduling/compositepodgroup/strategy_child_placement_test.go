@@ -30,7 +30,7 @@ import (
 )
 
 func childLimit(key string) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
 }
 
 func withConstraints(topologyKey string, distribution ...scheduling.TopologyDistributionConstraint) *scheduling.CompositePodGroup {

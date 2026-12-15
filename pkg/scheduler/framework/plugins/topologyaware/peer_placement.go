@@ -42,7 +42,7 @@ type peerGroup struct {
 func peersConstraint(distribution []schedulingv1beta1.TopologyDistributionConstraint) *schedulingv1beta1.TopologyDistributionConstraint {
 	for i := range distribution {
 		c := &distribution[i]
-		if c.MaxGroupsPerDomain != nil && c.GroupSelector != nil {
+		if c.Type == schedulingv1beta1.TopologyDistributionPeerGroups && c.MaxGroupsPerDomain != nil {
 			return c
 		}
 	}

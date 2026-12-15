@@ -58,7 +58,7 @@ func podLimitTestAssignedPod(name, node string, priority int32) *v1.Pod {
 // withPodLimitPerZone sets a limit of one pod of the group per zone.
 func withPodLimitPerZone(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.PodGroup {
 	pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{
-		Distribution: []schedulingv1beta1.TopologyDistributionConstraint{{Key: "zone", MaxPodsPerDomain: ptr.To[int32](1)}},
+		Distribution: []schedulingv1beta1.TopologyDistributionConstraint{{Type: schedulingv1beta1.TopologyDistributionPods, Key: "zone", MaxPodsPerDomain: ptr.To[int32](1)}},
 	}
 	return pg
 }

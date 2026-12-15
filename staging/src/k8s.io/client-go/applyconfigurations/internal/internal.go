@@ -15997,7 +15997,9 @@ var schemaYAML = typed.YAMLObject(`types:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
-          elementRelationship: atomic
+          elementRelationship: associative
+          keys:
+          - type
     - name: topology
       type:
         list:
@@ -16176,7 +16178,9 @@ var schemaYAML = typed.YAMLObject(`types:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
-          elementRelationship: atomic
+          elementRelationship: associative
+          keys:
+          - type
     - name: topology
       type:
         list:
@@ -16336,6 +16340,10 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: maxPodsPerDomain
       type:
         scalar: numeric
+    - name: type
+      type:
+        scalar: string
+      default: ""
 - name: io.k8s.api.scheduling.v1alpha3.TypedLocalObjectReference
   map:
     fields:
@@ -16499,7 +16507,9 @@ var schemaYAML = typed.YAMLObject(`types:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
-          elementRelationship: atomic
+          elementRelationship: associative
+          keys:
+          - type
     - name: topology
       type:
         list:
@@ -16678,7 +16688,9 @@ var schemaYAML = typed.YAMLObject(`types:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
-          elementRelationship: atomic
+          elementRelationship: associative
+          keys:
+          - type
     - name: topology
       type:
         list:
@@ -16864,6 +16876,10 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: maxPodsPerDomain
       type:
         scalar: numeric
+    - name: type
+      type:
+        scalar: string
+      default: ""
 - name: io.k8s.api.scheduling.v1beta1.TypedLocalObjectReference
   map:
     fields:

@@ -58082,11 +58082,14 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-type": "atomic",
+								"x-kubernetes-list-map-keys": []interface{}{
+									"type",
+								},
+								"x-kubernetes-list-type": "map",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58615,11 +58618,14 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-type": "atomic",
+								"x-kubernetes-list-map-keys": []interface{}{
+									"type",
+								},
+								"x-kubernetes-list-type": "map",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -58968,9 +58974,18 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
+					"type": {
+						SchemaProps: spec.SchemaProps{
+							Description: "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+							Enum:        []interface{}{"ChildGroups", "PeerGroups", "Pods"},
+						},
+					},
 					"key": {
 						SchemaProps: spec.SchemaProps{
 							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
@@ -58981,26 +58996,26 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. Without groupSelector it counts the direct children of this CompositePodGroup, and each child is placed in a single domain of key. 1 places each child in a domain of its own. This form is only valid on a CompositePodGroup. With groupSelector it counts this group and the selected groups, and this group is placed in a single domain of key.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"maxPodsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Only valid on a PodGroup.",
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"groupSelector": {
 						SchemaProps: spec.SchemaProps{
-							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Only valid together with maxGroupsPerDomain.",
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
 							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},
 				},
-				Required: []string{"key"},
+				Required: []string{"type", "key"},
 			},
 		},
 		Dependencies: []string{
@@ -59466,11 +59481,14 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-type": "atomic",
+								"x-kubernetes-list-map-keys": []interface{}{
+									"type",
+								},
+								"x-kubernetes-list-type": "map",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a child limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -59999,11 +60017,14 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 					"distribution": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-type": "atomic",
+								"x-kubernetes-list-map-keys": []interface{}{
+									"type",
+								},
+								"x-kubernetes-list-type": "map",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each form can be specified: a pod limit and a peer limit. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
@@ -60468,9 +60489,18 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref comm
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. Exactly one of maxGroupsPerDomain and maxPodsPerDomain must be set.",
+				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
+					"type": {
+						SchemaProps: spec.SchemaProps{
+							Description: "type selects what the constraint counts in a domain of key. - \"ChildGroups\" counts the direct children of this CompositePodGroup.\n  Only valid on a CompositePodGroup.\n- \"PeerGroups\" counts this group and the groups selected by groupSelector. - \"Pods\" counts the pods of this PodGroup. Only valid on a PodGroup.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+							Enum:        []interface{}{"ChildGroups", "PeerGroups", "Pods"},
+						},
+					},
 					"key": {
 						SchemaProps: spec.SchemaProps{
 							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
@@ -60481,26 +60511,26 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref comm
 					},
 					"maxGroupsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. Without groupSelector it counts the direct children of this CompositePodGroup, and each child is placed in a single domain of key. 1 places each child in a domain of its own. This form is only valid on a CompositePodGroup. With groupSelector it counts this group and the selected groups, and this group is placed in a single domain of key.",
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"maxPodsPerDomain": {
 						SchemaProps: spec.SchemaProps{
-							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Only valid on a PodGroup.",
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
 					},
 					"groupSelector": {
 						SchemaProps: spec.SchemaProps{
-							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. Only valid together with maxGroupsPerDomain.",
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
 							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
 						},
 					},
 				},
-				Required: []string{"key"},
+				Required: []string{"type", "key"},
 			},
 		},
 		Dependencies: []string{

@@ -70,7 +70,7 @@ func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyD
 	}
 	for i := range pg.Spec.SchedulingConstraints.Distribution {
 		c := &pg.Spec.SchedulingConstraints.Distribution[i]
-		if c.MaxPodsPerDomain != nil {
+		if c.Type == schedulingv1beta1.TopologyDistributionPods && c.MaxPodsPerDomain != nil {
 			return c
 		}
 	}

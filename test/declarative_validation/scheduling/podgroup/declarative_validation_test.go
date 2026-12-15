@@ -140,11 +140,11 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			enableTopologyAwareScheduling: true,
 		},
 		"too many distribution constraints": {
-			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 1), peerLimit("rack", 1), childLimit("zone", 1))),
 			enableTopologyAwareScheduling: true,
 			expectedErrs: field.ErrorList{
 				field.TooMany(field.NewPath("spec", "schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(2).Child("type"), scheduling.TopologyDistributionChildGroups, []string{"PeerGroups", "Pods"}).MarkFromImperative(),
 			},
 		},
 		"distribution constraint with maxPodsPerDomain below minimum": {
@@ -166,6 +166,36 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("Example.com/Foo", 1))),
 			enableTopologyAwareScheduling: true,
 			expectedErrs:                  field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("key"), nil, "").WithOrigin("format=k8s-label-key")},
+		},
+		"valid peer limit with an empty groupSelector": {
+			input: mkValidPodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{
+				Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+			})),
+			enableTopologyAwareScheduling: true,
+		},
+		"distribution constraint without type": {
+			input:                         mkValidPodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), "")},
+		},
+		"distribution constraint with unknown type": {
+			input:                         mkValidPodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)})),
+			enableTopologyAwareScheduling: true,
+			expectedErrs: field.ErrorList{
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionType("Racks"), []string{"ChildGroups", "PeerGroups", "Pods"}),
+			},
+		},
+		"distribution constraint with a type a PodGroup does not accept": {
+			input:                         mkValidPodGroup(setDistributionConstraints(childLimit("rack", 1))),
+			enableTopologyAwareScheduling: true,
+			expectedErrs: field.ErrorList{
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionChildGroups, []string{"PeerGroups", "Pods"}).MarkFromImperative(),
+			},
+		},
+		"distribution constraints with the same type": {
+			input:                         mkValidPodGroup(setDistributionConstraints(podLimit("rack", 1), podLimit("zone", 1))),
+			enableTopologyAwareScheduling: true,
+			expectedErrs:                  field.ErrorList{field.Duplicate(field.NewPath("spec", "schedulingConstraints", "distribution").Index(1), nil)},
 		},
 		"valid with empty schedulingConstraints": {
 			input:                         mkValidPodGroup(setSchedulingConstraints()),
@@ -1023,11 +1053,16 @@ func setDistributionConstraints(constraints ...scheduling.TopologyDistributionCo
 }
 
 func podLimit(key string, maxPods int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+}
+
+func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
 func peerLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
 	return scheduling.TopologyDistributionConstraint{
+		Type:               scheduling.TopologyDistributionPeerGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": "foo"}},

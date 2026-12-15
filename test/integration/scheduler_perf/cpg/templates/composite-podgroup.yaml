@@ -31,7 +31,8 @@ spec:
     {{- end }}
     {{- with .childrenTopologyKey }}
     distribution:
-    - key: {{ . }}
+    - type: ChildGroups
+      key: {{ . }}
       maxGroupsPerDomain: {{ or $.maxGroupsPerDomain 1 }}
     {{- end }}
   {{- end }}

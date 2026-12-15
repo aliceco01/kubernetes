@@ -125,10 +125,10 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input: mkValidCompositePodGroup(setDistributionConstraints(childLimit("rack", 1), peerLimit("rack", 1))),
 		},
 		"too many distribution constraints": {
-			input: mkValidCompositePodGroup(setDistributionConstraints(childLimit("rack", 1), peerLimit("rack", 1), peerLimit("zone", 1))),
+			input: mkValidCompositePodGroup(setDistributionConstraints(childLimit("rack", 1), peerLimit("rack", 1), podLimit("zone", 1))),
 			expectedErrs: field.ErrorList{
 				field.TooMany(field.NewPath("spec", "schedulingConstraints", "distribution"), 3, 2).WithOrigin("maxItems"),
-				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "distribution").Index(2).Child("groupSelector"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(2).Child("type"), scheduling.TopologyDistributionPods, []string{"ChildGroups", "PeerGroups"}).MarkFromImperative(),
 			},
 		},
 		"distribution constraint with maxGroupsPerDomain below minimum": {
@@ -139,7 +139,7 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 			input: mkValidCompositePodGroup(setDistributionConstraints(podLimit("rack", 0))),
 			expectedErrs: field.ErrorList{
 				field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("maxPodsPerDomain"), nil, "").WithOrigin("minimum"),
-				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("maxPodsPerDomain"), "").MarkFromImperative(),
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionPods, []string{"ChildGroups", "PeerGroups"}).MarkFromImperative(),
 			},
 		},
 		"distribution constraint with empty key": {
@@ -149,6 +149,39 @@ func testDeclarativeValidate(t *testing.T, apiVersion string) {
 		"distribution constraint with invalid key": {
 			input:        mkValidCompositePodGroup(setDistributionConstraints(childLimit("Example.com/Foo", 1))),
 			expectedErrs: field.ErrorList{field.Invalid(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("key"), nil, "").WithOrigin("format=k8s-label-key")},
+		},
+		"valid peer limit with an empty groupSelector": {
+			input: mkValidCompositePodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{
+				Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+			})),
+		},
+		"child limit with an empty groupSelector": {
+			input: mkValidCompositePodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{
+				Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+			})),
+			expectedErrs: field.ErrorList{
+				field.Forbidden(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("groupSelector"), "").MarkFromImperative(),
+			},
+		},
+		"distribution constraint without type": {
+			input:        mkValidCompositePodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)})),
+			expectedErrs: field.ErrorList{field.Required(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), "")},
+		},
+		"distribution constraint with unknown type": {
+			input: mkValidCompositePodGroup(setDistributionConstraints(scheduling.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)})),
+			expectedErrs: field.ErrorList{
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionType("Racks"), []string{"ChildGroups", "PeerGroups", "Pods"}),
+			},
+		},
+		"distribution constraint with a type a CompositePodGroup does not accept": {
+			input: mkValidCompositePodGroup(setDistributionConstraints(podLimit("rack", 1))),
+			expectedErrs: field.ErrorList{
+				field.NotSupported(field.NewPath("spec", "schedulingConstraints", "distribution").Index(0).Child("type"), scheduling.TopologyDistributionPods, []string{"ChildGroups", "PeerGroups"}).MarkFromImperative(),
+			},
+		},
+		"distribution constraints with the same type": {
+			input:        mkValidCompositePodGroup(setDistributionConstraints(childLimit("rack", 1), childLimit("zone", 1))),
+			expectedErrs: field.ErrorList{field.Duplicate(field.NewPath("spec", "schedulingConstraints", "distribution").Index(1), nil)},
 		},
 		"valid with empty schedulingConstraints": {
 			input: mkValidCompositePodGroup(setSchedulingConstraints()),
@@ -680,15 +713,16 @@ func setDistributionConstraints(constraints ...scheduling.TopologyDistributionCo
 }
 
 func podLimit(key string, maxPods int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: key, MaxPodsPerDomain: ptr.To(maxPods)}
 }
 
 func childLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
+	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To(maxGroups)}
 }
 
 func peerLimit(key string, maxGroups int32) scheduling.TopologyDistributionConstraint {
 	return scheduling.TopologyDistributionConstraint{
+		Type:               scheduling.TopologyDistributionPeerGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": "foo"}},

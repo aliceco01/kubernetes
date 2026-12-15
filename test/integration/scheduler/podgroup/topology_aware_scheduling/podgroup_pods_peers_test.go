@@ -73,11 +73,12 @@ func withCompositeDistribution(cpg *schedulingv1beta1.CompositePodGroup, constra
 }
 
 func podLimit(key string, maxPodsPerDomain int32) schedulingv1beta1.TopologyDistributionConstraint {
-	return schedulingv1beta1.TopologyDistributionConstraint{Key: key, MaxPodsPerDomain: ptr.To(maxPodsPerDomain)}
+	return schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: key, MaxPodsPerDomain: ptr.To(maxPodsPerDomain)}
 }
 
 func peerLimit(key string, maxGroupsPerDomain int32, app string) schedulingv1beta1.TopologyDistributionConstraint {
 	return schedulingv1beta1.TopologyDistributionConstraint{
+		Type:               schedulingv1beta1.TopologyDistributionPeerGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroupsPerDomain),
 		GroupSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"app": app}},

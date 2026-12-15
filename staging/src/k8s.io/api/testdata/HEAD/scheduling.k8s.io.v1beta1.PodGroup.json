@@ -63,9 +63,10 @@
       ],
       "distribution": [
         {
+          "type": "typeValue",
           "key": "keyValue",
-          "maxGroupsPerDomain": 2,
-          "maxPodsPerDomain": 3,
+          "maxGroupsPerDomain": 3,
+          "maxPodsPerDomain": 4,
           "groupSelector": {
             "matchLabels": {
               "matchLabelsKey": "matchLabelsValue"
