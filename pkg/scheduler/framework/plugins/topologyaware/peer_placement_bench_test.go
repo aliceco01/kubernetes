@@ -22,6 +22,7 @@ import (
 
 	v1 "k8s.io/api/core/v1"
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	featuregatetesting "k8s.io/component-base/featuregate/testing"
 	"k8s.io/ktesting"
@@ -47,12 +48,21 @@ func BenchmarkGetPeerConstraints(b *testing.B) {
 		max     int32
 		// depth is the number of CompositePodGroups above each group.
 		depth int
+		// selectedParents gives the CompositePodGroups the label the limits select.
+		selectedParents bool
+		// ownSelector gives each limit a selector of its own that selects every group.
+		ownSelector bool
+		// sharedParents is the number of groups under one CompositePodGroup, 1 if not set.
+		sharedParents int
 	}
 	shapes := []shape{
 		{name: "only the scheduled group has a limit", limited: func(i int) bool { return i == 0 }, max: 2},
 		{name: "every group has a limit of 1", limited: func(int) bool { return true }, max: 1},
 		{name: "every group has a limit of 2", limited: func(int) bool { return true }, max: 2},
 		{name: "every group has a limit of 2, under 3 levels", limited: func(int) bool { return true }, max: 2, depth: 3},
+		{name: "every group has a limit of 2, under a selected parent", limited: func(int) bool { return true }, max: 2, depth: 1, selectedParents: true},
+		{name: "every group has a limit of 2, 10 groups under each selected parent", limited: func(int) bool { return true }, max: 2, depth: 1, selectedParents: true, sharedParents: 10},
+		{name: "every group has a limit of 2 with a selector of its own", limited: func(int) bool { return true }, max: 2, ownSelector: true},
 	}
 	for _, s := range shapes {
 		for _, n := range []int{100, 500, 1000, 2000} {
@@ -75,14 +85,31 @@ func BenchmarkGetPeerConstraints(b *testing.B) {
 				for i := range n {
 					name := fmt.Sprintf("g%d", i)
 					parent := ""
+					// Groups that share parents use the chain of the first group of their set.
+					owner := i
+					if s.sharedParents > 1 {
+						owner = i - i%s.sharedParents
+					}
 					for level := range s.depth {
-						cpg := compositeWithConstraints(fmt.Sprintf("c%d-%d", i, level), parent)
-						composites = append(composites, cpg)
-						parent = cpg.Name
+						cpgName := fmt.Sprintf("c%d-%d", owner, level)
+						if owner == i {
+							cpg := compositeWithConstraints(cpgName, parent)
+							if s.selectedParents {
+								cpg = labeled(cpg, "x")
+							}
+							composites = append(composites, cpg)
+						}
+						parent = cpgName
 					}
 					var constraints []any
 					if s.limited(i) {
-						constraints = append(constraints, peersConstraintFor("rack", s.max, "x"))
+						c := peersConstraintFor("rack", s.max, "x")
+						if s.ownSelector {
+							c.GroupSelector = &metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{
+								{Key: "app", Operator: metav1.LabelSelectorOpIn, Values: []string{"x", name}},
+							}}
+						}
+						constraints = append(constraints, c)
 					}
 					var pg *schedulingv1beta1.PodGroup
 					if parent == "" {

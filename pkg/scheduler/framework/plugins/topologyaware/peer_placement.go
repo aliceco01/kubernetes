@@ -18,6 +18,7 @@ package topologyaware
 
 import (
 	"fmt"
+	"slices"
 
 	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -58,6 +59,178 @@ type peerIndex struct {
 	domains map[fwk.EntityKey]map[string]sets.Set[string]
 	// hasPeerLimit reports whether any group of the namespace has a peer limit.
 	hasPeerLimit bool
+	// classes holds what was computed for the peer limits seen so far, by selector and topology key.
+	classes map[string]*peerClass
+	// cyclic is set once the parents of the namespace were checked for a cycle.
+	cyclic *bool
+}
+
+// peerClass holds what the peer limits with one selector and one topology key have in common.
+// Groups of one workload usually carry the same peer limit, so the selected groups and their
+// count per domain are computed once for all of them.
+type peerClass struct {
+	topologyKey string
+	// matched holds the groups the selector selects.
+	matched sets.Set[fwk.EntityKey]
+	// total is the number of selected groups per domain, where a selected group with a
+	// selected ancestor is left out, so that one tree counts once.
+	total map[string]int
+	// below is the same count for the groups below a group, where a selected group is left
+	// out if another selected group is between it and the group.
+	below map[fwk.EntityKey]map[string]int
+}
+
+// class returns the groups the selector selects and how many of them hold each domain of the
+// topology key. It must not be used when the parents of the namespace have a cycle.
+func (idx *peerIndex) class(selector labels.Selector, topologyKey string) (*peerClass, error) {
+	id := topologyKey + "\x00" + selector.String()
+	if c, ok := idx.classes[id]; ok {
+		return c, nil
+	}
+	c := &peerClass{
+		topologyKey: topologyKey,
+		matched:     sets.New[fwk.EntityKey](),
+		total:       make(map[string]int),
+		below:       make(map[fwk.EntityKey]map[string]int),
+	}
+	for _, g := range idx.groups {
+		if idx.matches(selector, g) {
+			c.matched.Insert(g.key)
+		}
+	}
+	for _, g := range idx.groups {
+		if !c.matched.Has(g.key) {
+			continue
+		}
+		domains, err := idx.domainsOf(g.key, topologyKey)
+		if err != nil {
+			return nil, err
+		}
+		if domains.Len() == 0 {
+			continue
+		}
+		// The group counts below each ancestor up to the nearest selected one. If there is
+		// none, it counts for the namespace.
+		covered := false
+		idx.walkAncestors(g.key, func(ancestor fwk.EntityKey, _ bool) bool {
+			counts := c.below[ancestor]
+			if counts == nil {
+				counts = make(map[string]int, domains.Len())
+				c.below[ancestor] = counts
+			}
+			for domain := range domains {
+				counts[domain]++
+			}
+			covered = c.matched.Has(ancestor)
+			return !covered
+		})
+		if !covered {
+			for domain := range domains {
+				c.total[domain]++
+			}
+		}
+	}
+	if idx.classes == nil {
+		idx.classes = make(map[string]*peerClass)
+	}
+	idx.classes[id] = c
+	return c, nil
+}
+
+// at returns how many selected groups hold the domain in the tree of the group, the group
+// included, where one tree counts once.
+func (c *peerClass) at(idx *peerIndex, group fwk.EntityKey, domain string) (int, error) {
+	if !c.matched.Has(group) {
+		return c.below[group][domain], nil
+	}
+	domains, err := idx.domainsOf(group, c.topologyKey)
+	if err != nil || !domains.Has(domain) {
+		return 0, err
+	}
+	return 1, nil
+}
+
+// others returns how many groups the class selects for a peer limit of owner in the domain,
+// without the groups above self. The domain must not be one self has pods in. It gives what selected gives for owner,
+// counted in the domain: the selected groups outside the branch of owner, where a group
+// counts if no selected group outside that branch is above it.
+func (c *peerClass) others(idx *peerIndex, owner, self fwk.EntityKey, domain string) (int, error) {
+	count := c.total[domain]
+	var ancestors []fwk.EntityKey
+	// Walking up from owner, take out the tree of each group on the way and put back
+	// what is below its parent. That leaves the groups next to the branch of owner.
+	n, err := c.at(idx, owner, domain)
+	if err != nil {
+		return 0, err
+	}
+	count -= n
+	idx.walkAncestors(owner, func(ancestor fwk.EntityKey, _ bool) bool {
+		ancestors = append(ancestors, ancestor)
+		count += c.below[ancestor][domain]
+		n, err = c.at(idx, ancestor, domain)
+		count -= n
+		return err == nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	// Self is counted by the caller. A selected group above self that is not above owner
+	// too counts for owner as well, and the highest one stands for its tree. Self and the
+	// groups below it have no pods in the domain, because the caller skips the domains of self.
+	var top *fwk.EntityKey
+	idx.walkAncestors(self, func(ancestor fwk.EntityKey, _ bool) bool {
+		if slices.Contains(ancestors, ancestor) {
+			return false
+		}
+		if c.matched.Has(ancestor) {
+			top = &ancestor
+		}
+		return true
+	})
+	if top == nil {
+		return count, nil
+	}
+	n, err = c.at(idx, *top, domain)
+	return count - n, err
+}
+
+// hasCycle reports whether the parents of a group of the namespace form a cycle. The API
+// does not reject one.
+func (idx *peerIndex) hasCycle() bool {
+	if idx.cyclic != nil {
+		return *idx.cyclic
+	}
+	cyclic := false
+	const onPath, done = 1, 2
+	state := make(map[fwk.EntityKey]int8, len(idx.byKey))
+	var path []fwk.EntityKey
+	for _, g := range idx.groups {
+		if state[g.key] != 0 {
+			continue
+		}
+		path = append(path[:0], g.key)
+		state[g.key] = onPath
+		idx.walkAncestors(g.key, func(ancestor fwk.EntityKey, _ bool) bool {
+			switch state[ancestor] {
+			case onPath:
+				cyclic = true
+				return false
+			case done:
+				return false
+			}
+			state[ancestor] = onPath
+			path = append(path, ancestor)
+			return true
+		})
+		if cyclic {
+			break
+		}
+		for _, key := range path {
+			state[key] = done
+		}
+	}
+	idx.cyclic = &cyclic
+	return cyclic
 }
 
 func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
@@ -301,9 +474,16 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 		if err != nil {
 			return nil, nil, err
 		}
+		// The groups g selects are counted through its class. With a cycle of parents the
+		// counts per tree are not defined, and the groups are listed for g alone.
+		var class *peerClass
 		var others []*peerGroup
 		if *c.MaxGroupsPerDomain > 1 {
-			others = idx.selected(g.key, selector)
+			if idx.hasCycle() {
+				others = idx.selected(g.key, selector)
+			} else if class, err = idx.class(selector, c.Key); err != nil {
+				return nil, nil, err
+			}
 		}
 		for domain := range held {
 			if ownDomains.Has(domain) {
@@ -312,6 +492,13 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 			}
 			// g itself and this group.
 			count := 2
+			if class != nil {
+				n, err := class.others(idx, g.key, self.key, domain)
+				if err != nil {
+					return nil, nil, err
+				}
+				count += n
+			}
 			for _, other := range others {
 				if idx.sameBranch(self.key, other.key) {
 					continue
