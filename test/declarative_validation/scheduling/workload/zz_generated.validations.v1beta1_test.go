@@ -143,28 +143,28 @@ func init() {
 				{ErrorType: "FieldValueForbidden"},
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*]": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread": {
+				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
+			},
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread[*]": {
 				{ErrorType: "FieldValueDuplicate"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].key": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.distribution[*].type": {
+			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topologySpread[*].type": {
 				{ErrorType: "FieldValueNotSupported"},
 				{ErrorType: "FieldValueRequired"},
-			},
-			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology": {
-				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
 			"spec.compositePodGroupTemplates[*].podGroupTemplates[*].schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
@@ -197,28 +197,28 @@ func init() {
 			"spec.compositePodGroupTemplates[*].schedulingConstraints": {
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*]": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread": {
+				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
+			},
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread[*]": {
 				{ErrorType: "FieldValueDuplicate"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].key": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.distribution[*].type": {
+			"spec.compositePodGroupTemplates[*].schedulingConstraints.topologySpread[*].type": {
 				{ErrorType: "FieldValueNotSupported"},
 				{ErrorType: "FieldValueRequired"},
-			},
-			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology": {
-				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
 			"spec.compositePodGroupTemplates[*].schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
@@ -300,28 +300,28 @@ func init() {
 				{ErrorType: "FieldValueForbidden"},
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topology": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*]": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread": {
+				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
+			},
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread[*]": {
 				{ErrorType: "FieldValueDuplicate"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].key": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].maxGroupsPerDomain": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].maxPodsPerDomain": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.podGroupTemplates[*].schedulingConstraints.distribution[*].type": {
+			"spec.podGroupTemplates[*].schedulingConstraints.topologySpread[*].type": {
 				{ErrorType: "FieldValueNotSupported"},
 				{ErrorType: "FieldValueRequired"},
-			},
-			"spec.podGroupTemplates[*].schedulingConstraints.topology": {
-				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
 			"spec.podGroupTemplates[*].schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},

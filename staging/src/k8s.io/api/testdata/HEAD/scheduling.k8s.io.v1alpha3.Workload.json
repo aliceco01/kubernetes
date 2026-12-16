@@ -64,7 +64,7 @@
               "key": "keyValue"
             }
           ],
-          "distribution": [
+          "topologySpread": [
             {
               "type": "typeValue",
               "key": "keyValue",
@@ -118,7 +118,7 @@
               "key": "keyValue"
             }
           ],
-          "distribution": [
+          "topologySpread": [
             {
               "type": "typeValue",
               "key": "keyValue",
@@ -163,7 +163,7 @@
                   "key": "keyValue"
                 }
               ],
-              "distribution": [
+              "topologySpread": [
                 {
                   "type": "typeValue",
                   "key": "keyValue",

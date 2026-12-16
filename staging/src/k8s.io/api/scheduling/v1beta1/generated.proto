@@ -134,20 +134,20 @@ message CompositePodGroupSchedulingConstraints {
   // +k8s:listType=atomic
   repeated TopologyConstraint topology = 1;
 
-  // distribution limits how many groups or pods are placed in the same topology domain.
+  // topologySpread limits how many groups or pods are placed in the same topology domain.
   // At most one constraint of each type can be specified. A CompositePodGroup accepts the
   // types ChildGroups and PeerGroups.
-  // This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
+  // This field is only available when the PodGroupTopologySpread feature gate is enabled.
   //
-  // +featureGate=PodGroupTopologyDistribution
+  // +featureGate=PodGroupTopologySpread
   // +optional
   // +k8s:optional
   // +k8s:maxItems=2
-  // +listType=map
-  // +listMapKey=type
-  // +k8s:listType=map
+  // +listType=atomic
+  // +k8s:listType=atomic
+  // +k8s:unique=map
   // +k8s:listMapKey=type
-  repeated TopologyDistributionConstraint distribution = 2;
+  repeated PodGroupTopologySpreadConstraint topologySpread = 2;
 }
 
 // CompositePodGroupSchedulingPolicy defines the scheduling configuration for a CompositePodGroup.
@@ -555,20 +555,20 @@ message PodGroupSchedulingConstraints {
   // +k8s:listType=atomic
   repeated TopologyConstraint topology = 1;
 
-  // distribution limits how many groups or pods are placed in the same topology domain.
+  // topologySpread limits how many groups or pods are placed in the same topology domain.
   // At most one constraint of each type can be specified. A PodGroup accepts the types
   // PeerGroups and Pods.
-  // This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
+  // This field is only available when the PodGroupTopologySpread feature gate is enabled.
   //
-  // +featureGate=PodGroupTopologyDistribution
+  // +featureGate=PodGroupTopologySpread
   // +optional
   // +k8s:optional
   // +k8s:maxItems=2
-  // +listType=map
-  // +listMapKey=type
-  // +k8s:listType=map
+  // +listType=atomic
+  // +k8s:listType=atomic
+  // +k8s:unique=map
   // +k8s:listMapKey=type
-  repeated TopologyDistributionConstraint distribution = 2;
+  repeated PodGroupTopologySpreadConstraint topologySpread = 2;
 }
 
 // PodGroupSchedulingPolicy defines the scheduling configuration for a PodGroup.
@@ -854,6 +854,65 @@ message PodGroupTemplate {
   optional string preemptionPolicy = 8;
 }
 
+// PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the
+// same domain of a node label. The type field selects what is counted and which of the
+// other fields must be set.
+message PodGroupTopologySpreadConstraint {
+  // type selects what the constraint counts in a domain of key: the direct children of
+  // this CompositePodGroup (ChildGroups), this group and the groups selected by
+  // groupSelector (PeerGroups), or the pods of this PodGroup (Pods).
+  // ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
+  // kube-scheduler does not schedule a group while it, or a CompositePodGroup above it,
+  // has a constraint of a type that kube-scheduler does not know.
+  //
+  // +required
+  // +k8s:required
+  optional string type = 5;
+
+  // key specifies the key of the node label representing the topology domain.
+  // Nodes where this label is missing or has an empty value do not belong to any domain,
+  // so the pods the constraint applies to cannot be scheduled onto them.
+  //
+  // +required
+  // +k8s:required
+  // +k8s:format=k8s-label-key
+  optional string key = 1;
+
+  // maxGroupsPerDomain is the maximum number of groups that may have pods in the same
+  // domain of key.
+  // With type ChildGroups each child is placed in a single domain of key, and 1 places
+  // each child in a domain of its own.
+  // A PodGroup that was deleted while kube-scheduler was not running, and still has
+  // pods, counts as a child of every CompositePodGroup in its namespace until its pods
+  // are gone.
+  // With type PeerGroups this group is placed in a single domain of key.
+  // Required when type is ChildGroups or PeerGroups, forbidden otherwise.
+  //
+  // +optional
+  // +k8s:optional
+  // +k8s:minimum=1
+  optional int32 maxGroupsPerDomain = 2;
+
+  // maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
+  // the same domain of key. 1 places each pod in a domain of its own.
+  // Required when type is Pods, forbidden otherwise.
+  //
+  // +optional
+  // +k8s:optional
+  // +k8s:minimum=1
+  optional int32 maxPodsPerDomain = 3;
+
+  // groupSelector selects the PodGroups and CompositePodGroups in the namespace of
+  // this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
+  // common parent. The limit also applies to a selected group that is
+  // scheduled after this one. An empty selector selects every group in the namespace.
+  // Required when type is PeerGroups, forbidden otherwise.
+  //
+  // +optional
+  // +k8s:optional
+  optional .k8s.io.apimachinery.pkg.apis.meta.v1.LabelSelector groupSelector = 4;
+}
+
 // DEPRECATED - This group version of PriorityClass is deprecated by scheduling.k8s.io/v1/PriorityClass.
 // PriorityClass defines mapping from a priority class name to the priority
 // integer value. The value can be any valid integer.
@@ -924,65 +983,6 @@ message TopologyConstraint {
   // +k8s:required
   // +k8s:format=k8s-label-key
   optional string key = 1;
-}
-
-// TopologyDistributionConstraint limits how many groups or pods are placed in the
-// same domain of a node label. The type field selects what is counted and which of the
-// other fields must be set.
-message TopologyDistributionConstraint {
-  // type selects what the constraint counts in a domain of key: the direct children of
-  // this CompositePodGroup (ChildGroups), this group and the groups selected by
-  // groupSelector (PeerGroups), or the pods of this PodGroup (Pods).
-  // ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
-  // kube-scheduler does not schedule a group while it, or a CompositePodGroup above it,
-  // has a constraint of a type that kube-scheduler does not know.
-  //
-  // +required
-  // +k8s:required
-  optional string type = 5;
-
-  // key specifies the key of the node label representing the topology domain.
-  // Nodes where this label is missing or has an empty value do not belong to any domain,
-  // so the pods the constraint applies to cannot be scheduled onto them.
-  //
-  // +required
-  // +k8s:required
-  // +k8s:format=k8s-label-key
-  optional string key = 1;
-
-  // maxGroupsPerDomain is the maximum number of groups that may have pods in the same
-  // domain of key.
-  // With type ChildGroups each child is placed in a single domain of key, and 1 places
-  // each child in a domain of its own.
-  // A PodGroup that was deleted while kube-scheduler was not running, and still has
-  // pods, counts as a child of every CompositePodGroup in its namespace until its pods
-  // are gone.
-  // With type PeerGroups this group is placed in a single domain of key.
-  // Required when type is ChildGroups or PeerGroups, forbidden otherwise.
-  //
-  // +optional
-  // +k8s:optional
-  // +k8s:minimum=1
-  optional int32 maxGroupsPerDomain = 2;
-
-  // maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in
-  // the same domain of key. 1 places each pod in a domain of its own.
-  // Required when type is Pods, forbidden otherwise.
-  //
-  // +optional
-  // +k8s:optional
-  // +k8s:minimum=1
-  optional int32 maxPodsPerDomain = 3;
-
-  // groupSelector selects the PodGroups and CompositePodGroups in the namespace of
-  // this group that count against maxGroupsPerDomain, by their labels. Groups do not need a
-  // common parent. The limit also applies to a selected group that is
-  // scheduled after this one. An empty selector selects every group in the namespace.
-  // Required when type is PeerGroups, forbidden otherwise.
-  //
-  // +optional
-  // +k8s:optional
-  optional .k8s.io.apimachinery.pkg.apis.meta.v1.LabelSelector groupSelector = 4;
 }
 
 // TypedLocalObjectReference allows to reference typed object inside the same namespace.

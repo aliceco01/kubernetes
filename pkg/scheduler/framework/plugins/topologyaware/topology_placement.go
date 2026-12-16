@@ -42,8 +42,8 @@ const (
 
 // TopologyPlacement is a plugin that generates placements for a pod group based on its topology constraints.
 type TopologyPlacement struct {
-	handle                             fwk.Handle
-	enablePodGroupTopologyDistribution bool
+	handle                       fwk.Handle
+	enablePodGroupTopologySpread bool
 }
 
 var _ fwk.PlacementGeneratePlugin = &TopologyPlacement{}
@@ -52,8 +52,8 @@ var _ fwk.EnqueueExtensions = &TopologyPlacement{}
 // New initializes a new plugin and returns it.
 func New(_ context.Context, _ runtime.Object, fh fwk.Handle, fts feature.Features) (*TopologyPlacement, error) {
 	return &TopologyPlacement{
-		handle:                             fh,
-		enablePodGroupTopologyDistribution: fts.EnablePodGroupTopologyDistribution,
+		handle:                       fh,
+		enablePodGroupTopologySpread: fts.EnablePodGroupTopologySpread,
 	}, nil
 }
 
@@ -68,7 +68,7 @@ func (pl *TopologyPlacement) EventsToRegister(_ context.Context) ([]fwk.ClusterE
 	events := []fwk.ClusterEventWithHint{
 		{Event: fwk.ClusterEvent{Resource: fwk.Node, ActionType: fwk.Add | fwk.UpdateNodeLabel}},
 	}
-	if pl.enablePodGroupTopologyDistribution {
+	if pl.enablePodGroupTopologySpread {
 		events = append(events, fwk.ClusterEventWithHint{
 			Event:          fwk.ClusterEvent{Resource: fwk.AssignedPod, ActionType: fwk.Delete},
 			QueueingHintFn: pl.isSchedulableAfterAssignedPodDeleted,
@@ -149,8 +149,8 @@ func (pl *TopologyPlacement) GeneratePlacements(ctx context.Context, state fwk.P
 
 	var childConstraint, peerConstraint *childPlacementConstraint
 	var blockedDomains map[string]sets.Set[string]
-	if pl.enablePodGroupTopologyDistribution {
-		if status := unenforceableDistribution(pl.handle.SnapshotSharedLister(), podGroup.GetNamespace(), podGroup.GetPodGroup(), podGroup.GetCompositePodGroup()); status != nil {
+	if pl.enablePodGroupTopologySpread {
+		if status := unenforceableTopologySpread(pl.handle.SnapshotSharedLister(), podGroup.GetNamespace(), podGroup.GetPodGroup(), podGroup.GetCompositePodGroup()); status != nil {
 			return nil, status
 		}
 		var err error
@@ -380,8 +380,8 @@ func (pl *TopologyPlacement) getTopologyKey(pgi fwk.PodGroupInfo) (string, bool)
 }
 
 // isChildLimit reports whether c limits the direct children of a CompositePodGroup.
-func isChildLimit(c schedulingv1beta1.TopologyDistributionConstraint) bool {
-	return c.Type == schedulingv1beta1.TopologyDistributionChildGroups && c.MaxGroupsPerDomain != nil
+func isChildLimit(c schedulingv1beta1.PodGroupTopologySpreadConstraint) bool {
+	return c.Type == schedulingv1beta1.PodGroupTopologySpreadChildGroups && c.MaxGroupsPerDomain != nil
 }
 
 // getChildPlacementConstraint returns the child limit of the group's parent, if any,
@@ -409,7 +409,7 @@ func (pl *TopologyPlacement) getChildPlacementConstraint(pgi fwk.PodGroupInfo) (
 	}
 
 	var constraint *childPlacementConstraint
-	for _, c := range parent.Spec.SchedulingConstraints.Distribution {
+	for _, c := range parent.Spec.SchedulingConstraints.TopologySpread {
 		if isChildLimit(c) {
 			constraint = &childPlacementConstraint{
 				key:                c.Key,

@@ -23,20 +23,20 @@ import (
 	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
 )
 
-// TopologyDistributionConstraintApplyConfiguration represents a declarative configuration of the TopologyDistributionConstraint type for use
+// PodGroupTopologySpreadConstraintApplyConfiguration represents a declarative configuration of the PodGroupTopologySpreadConstraint type for use
 // with apply.
 //
-// TopologyDistributionConstraint limits how many groups or pods are placed in the
+// PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the
 // same domain of a node label. The type field selects what is counted and which of the
 // other fields must be set.
-type TopologyDistributionConstraintApplyConfiguration struct {
+type PodGroupTopologySpreadConstraintApplyConfiguration struct {
 	// type selects what the constraint counts in a domain of key: the direct children of
 	// this CompositePodGroup (ChildGroups), this group and the groups selected by
 	// groupSelector (PeerGroups), or the pods of this PodGroup (Pods).
 	// ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup.
 	// kube-scheduler does not schedule a group while it, or a CompositePodGroup above it,
 	// has a constraint of a type that kube-scheduler does not know.
-	Type *schedulingv1beta1.TopologyDistributionType `json:"type,omitempty"`
+	Type *schedulingv1beta1.PodGroupTopologySpreadType `json:"type,omitempty"`
 	// key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
 	// so the pods the constraint applies to cannot be scheduled onto them.
@@ -63,16 +63,16 @@ type TopologyDistributionConstraintApplyConfiguration struct {
 	GroupSelector *v1.LabelSelectorApplyConfiguration `json:"groupSelector,omitempty"`
 }
 
-// TopologyDistributionConstraintApplyConfiguration constructs a declarative configuration of the TopologyDistributionConstraint type for use with
+// PodGroupTopologySpreadConstraintApplyConfiguration constructs a declarative configuration of the PodGroupTopologySpreadConstraint type for use with
 // apply.
-func TopologyDistributionConstraint() *TopologyDistributionConstraintApplyConfiguration {
-	return &TopologyDistributionConstraintApplyConfiguration{}
+func PodGroupTopologySpreadConstraint() *PodGroupTopologySpreadConstraintApplyConfiguration {
+	return &PodGroupTopologySpreadConstraintApplyConfiguration{}
 }
 
 // WithType sets the Type field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the Type field is set to the value of the last call.
-func (b *TopologyDistributionConstraintApplyConfiguration) WithType(value schedulingv1beta1.TopologyDistributionType) *TopologyDistributionConstraintApplyConfiguration {
+func (b *PodGroupTopologySpreadConstraintApplyConfiguration) WithType(value schedulingv1beta1.PodGroupTopologySpreadType) *PodGroupTopologySpreadConstraintApplyConfiguration {
 	b.Type = &value
 	return b
 }
@@ -80,7 +80,7 @@ func (b *TopologyDistributionConstraintApplyConfiguration) WithType(value schedu
 // WithKey sets the Key field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the Key field is set to the value of the last call.
-func (b *TopologyDistributionConstraintApplyConfiguration) WithKey(value string) *TopologyDistributionConstraintApplyConfiguration {
+func (b *PodGroupTopologySpreadConstraintApplyConfiguration) WithKey(value string) *PodGroupTopologySpreadConstraintApplyConfiguration {
 	b.Key = &value
 	return b
 }
@@ -88,7 +88,7 @@ func (b *TopologyDistributionConstraintApplyConfiguration) WithKey(value string)
 // WithMaxGroupsPerDomain sets the MaxGroupsPerDomain field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the MaxGroupsPerDomain field is set to the value of the last call.
-func (b *TopologyDistributionConstraintApplyConfiguration) WithMaxGroupsPerDomain(value int32) *TopologyDistributionConstraintApplyConfiguration {
+func (b *PodGroupTopologySpreadConstraintApplyConfiguration) WithMaxGroupsPerDomain(value int32) *PodGroupTopologySpreadConstraintApplyConfiguration {
 	b.MaxGroupsPerDomain = &value
 	return b
 }
@@ -96,7 +96,7 @@ func (b *TopologyDistributionConstraintApplyConfiguration) WithMaxGroupsPerDomai
 // WithMaxPodsPerDomain sets the MaxPodsPerDomain field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the MaxPodsPerDomain field is set to the value of the last call.
-func (b *TopologyDistributionConstraintApplyConfiguration) WithMaxPodsPerDomain(value int32) *TopologyDistributionConstraintApplyConfiguration {
+func (b *PodGroupTopologySpreadConstraintApplyConfiguration) WithMaxPodsPerDomain(value int32) *PodGroupTopologySpreadConstraintApplyConfiguration {
 	b.MaxPodsPerDomain = &value
 	return b
 }
@@ -104,7 +104,7 @@ func (b *TopologyDistributionConstraintApplyConfiguration) WithMaxPodsPerDomain(
 // WithGroupSelector sets the GroupSelector field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the GroupSelector field is set to the value of the last call.
-func (b *TopologyDistributionConstraintApplyConfiguration) WithGroupSelector(value *v1.LabelSelectorApplyConfiguration) *TopologyDistributionConstraintApplyConfiguration {
+func (b *PodGroupTopologySpreadConstraintApplyConfiguration) WithGroupSelector(value *v1.LabelSelectorApplyConfiguration) *PodGroupTopologySpreadConstraintApplyConfiguration {
 	b.GroupSelector = value
 	return b
 }

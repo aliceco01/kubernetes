@@ -17,7 +17,7 @@ spec:
   {{- end }}
   {{- if or .podsTopologyKey .peersTopologyKey }}
   schedulingConstraints:
-    distribution:
+    topologySpread:
     {{- with .podsTopologyKey }}
     - type: Pods
       key: {{ . }}

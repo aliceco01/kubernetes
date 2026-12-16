@@ -41,13 +41,13 @@ import (
 	stepsframework "k8s.io/kubernetes/test/integration/scheduler/podgroup/stepsframework"
 )
 
-// unknownDistributionType is a type this release does not have.
-const unknownDistributionType schedulingv1beta1.TopologyDistributionType = "Racks"
+// unknownTopologySpreadType is a type this release does not have.
+const unknownTopologySpreadType schedulingv1beta1.PodGroupTopologySpreadType = "Racks"
 
-// storeUnknownDistributionType changes the type of the first distribution constraint of a
+// storeUnknownTopologySpreadType changes the type of the first topology spread constraint of a
 // stored PodGroup or CompositePodGroup. The API server rejects a type it does not know, so
 // the object is rewritten in etcd, as an API server of a later release could have stored it.
-func storeUnknownDistributionType(t *testing.T, ctx context.Context, resource, namespace, name string) {
+func storeUnknownTopologySpreadType(t *testing.T, ctx context.Context, resource, namespace, name string) {
 	t.Helper()
 	client, err := clientv3.New(clientv3.Config{Endpoints: []string{integrationframework.GetEtcdURL()}})
 	if err != nil {
@@ -81,9 +81,9 @@ func storeUnknownDistributionType(t *testing.T, ctx context.Context, resource, n
 	}
 	switch o := obj.(type) {
 	case *schedulingv1beta1.PodGroup:
-		o.Spec.SchedulingConstraints.Distribution[0].Type = unknownDistributionType
+		o.Spec.SchedulingConstraints.TopologySpread[0].Type = unknownTopologySpreadType
 	case *schedulingv1beta1.CompositePodGroup:
-		o.Spec.SchedulingConstraints.Distribution[0].Type = unknownDistributionType
+		o.Spec.SchedulingConstraints.TopologySpread[0].Type = unknownTopologySpreadType
 	default:
 		t.Fatalf("unexpected stored object %T", obj)
 	}
@@ -100,10 +100,10 @@ func storeUnknownDistributionType(t *testing.T, ctx context.Context, resource, n
 	}
 }
 
-// TestUnknownDistributionTypeIsNotScheduled checks that a group is not scheduled while it,
-// or its parent, has a distribution constraint of a type the scheduler does not know, and
+// TestUnknownTopologySpreadTypeIsNotScheduled checks that a group is not scheduled while it,
+// or its parent, has a topology spread constraint of a type the scheduler does not know, and
 // that it is scheduled once that object is replaced by one the scheduler can enforce.
-func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
+func TestUnknownTopologySpreadTypeIsNotScheduled(t *testing.T) {
 	tests := []struct {
 		name string
 		// podGroup is created with a pod limit that is then stored with an unknown type.
@@ -111,8 +111,8 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 		// parent, if set, is created with a child limit that is stored with an unknown type instead.
 		parent *schedulingv1beta1.CompositePodGroup
 	}{
-		{name: "basic PodGroup", podGroup: withDistribution(rootBasic("g", ""), podLimit("rack", 1))},
-		{name: "gang PodGroup", podGroup: withDistribution(rootGang("g", "", 1), podLimit("rack", 1))},
+		{name: "basic PodGroup", podGroup: withTopologySpread(rootBasic("g", ""), podLimit("rack", 1))},
+		{name: "gang PodGroup", podGroup: withTopologySpread(rootGang("g", "", 1), podLimit("rack", 1))},
 		{
 			name:     "parent CompositePodGroup",
 			podGroup: makeGangPodGroupWithParent("g", "parent", "", 1),
@@ -125,7 +125,7 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 				features.CompositePodGroup:               true,
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.PodGroupTopologyDistribution:    true,
+				features.PodGroupTopologySpread:          true,
 			})
 			testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-unknown-type",
 				scheduler.WithPodInitialBackoffSeconds(1),
@@ -145,27 +145,27 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 			}
 
 			// seenType returns the type of the constraint as the scheduler has it.
-			var seenType func() schedulingv1beta1.TopologyDistributionType
+			var seenType func() schedulingv1beta1.PodGroupTopologySpreadType
 			if tt.parent != nil {
-				storeUnknownDistributionType(t, testCtx, "compositepodgroups", ns, "parent")
-				seenType = func() schedulingv1beta1.TopologyDistributionType {
+				storeUnknownTopologySpreadType(t, testCtx, "compositepodgroups", ns, "parent")
+				seenType = func() schedulingv1beta1.PodGroupTopologySpreadType {
 					cpg, err := testCtx.Scheduler.Cache.CompositePodGroups().Get(ns, "parent")
-					if err != nil || cpg.Spec.SchedulingConstraints == nil || len(cpg.Spec.SchedulingConstraints.Distribution) == 0 {
+					if err != nil || cpg.Spec.SchedulingConstraints == nil || len(cpg.Spec.SchedulingConstraints.TopologySpread) == 0 {
 						return ""
 					}
-					return cpg.Spec.SchedulingConstraints.Distribution[0].Type
+					return cpg.Spec.SchedulingConstraints.TopologySpread[0].Type
 				}
 			} else {
-				storeUnknownDistributionType(t, testCtx, "podgroups", ns, "g")
-				seenType = func() schedulingv1beta1.TopologyDistributionType {
+				storeUnknownTopologySpreadType(t, testCtx, "podgroups", ns, "g")
+				seenType = func() schedulingv1beta1.PodGroupTopologySpreadType {
 					pg, err := testCtx.Scheduler.Cache.PodGroups().Get(ns, "g")
-					if err != nil || pg.Spec.SchedulingConstraints == nil || len(pg.Spec.SchedulingConstraints.Distribution) == 0 {
+					if err != nil || pg.Spec.SchedulingConstraints == nil || len(pg.Spec.SchedulingConstraints.TopologySpread) == 0 {
 						return ""
 					}
-					return pg.Spec.SchedulingConstraints.Distribution[0].Type
+					return pg.Spec.SchedulingConstraints.TopologySpread[0].Type
 				}
 			}
-			waitForType := func(want schedulingv1beta1.TopologyDistributionType) {
+			waitForType := func(want schedulingv1beta1.PodGroupTopologySpreadType) {
 				t.Helper()
 				if err := wait.PollUntilContextTimeout(testCtx, 10*time.Millisecond, wait.ForeverTestTimeout, true, func(context.Context) (bool, error) {
 					return seenType() == want, nil
@@ -173,7 +173,7 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 					t.Fatalf("waiting for the scheduler to see type %q, it has %q: %v", want, seenType(), err)
 				}
 			}
-			waitForType(unknownDistributionType)
+			waitForType(unknownTopologySpreadType)
 
 			if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
 				{Name: "Create the pod of the group, which fits on rack-1", CreatePods: []*v1.Pod{makePod("p1", "g")}},
@@ -183,9 +183,9 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 			}
 			// The group that has the constraint reports it.
 			var message string
-			want := `distribution constraint of type "Racks" on PodGroup "g" cannot be enforced by this scheduler`
+			want := `topology spread constraint of type "Racks" on PodGroup "g" cannot be enforced by this scheduler`
 			if tt.parent != nil {
-				want = `distribution constraint of type "Racks" on CompositePodGroup "parent" cannot be enforced by this scheduler`
+				want = `topology spread constraint of type "Racks" on CompositePodGroup "parent" cannot be enforced by this scheduler`
 			}
 			if err := wait.PollUntilContextTimeout(testCtx, 10*time.Millisecond, wait.ForeverTestTimeout, true, func(context.Context) (bool, error) {
 				var conditions []metav1.Condition
@@ -225,7 +225,7 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 				if _, err := cpgs.Create(testCtx, tt.parent.DeepCopy(), metav1.CreateOptions{}); err != nil {
 					t.Fatalf("creating the parent again: %v", err)
 				}
-				waitForType(schedulingv1beta1.TopologyDistributionChildGroups)
+				waitForType(schedulingv1beta1.PodGroupTopologySpreadChildGroups)
 			} else {
 				pgs := testCtx.Client().SchedulingV1beta1().PodGroups(ns)
 				if _, err := pgs.Patch(testCtx, "g", types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`), metav1.PatchOptions{}); err != nil {
@@ -238,7 +238,7 @@ func TestUnknownDistributionTypeIsNotScheduled(t *testing.T) {
 				if _, err := pgs.Create(testCtx, tt.podGroup.DeepCopy(), metav1.CreateOptions{}); err != nil {
 					t.Fatalf("creating the group again: %v", err)
 				}
-				waitForType(schedulingv1beta1.TopologyDistributionPods)
+				waitForType(schedulingv1beta1.PodGroupTopologySpreadPods)
 			}
 			if err := stepsframework.RunSteps(testCtx, t, ns, []stepsframework.Step{
 				{Name: "Verify the pod is scheduled", WaitForPodsScheduled: []string{"p1"}},

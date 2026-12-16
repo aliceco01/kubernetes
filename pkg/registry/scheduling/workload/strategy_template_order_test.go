@@ -42,10 +42,10 @@ func TestDropDisabledPodGroupTemplateFieldsOfReorderedTemplates(t *testing.T) {
 		}
 		return template
 	}
-	withDistribution := func(name string) scheduling.PodGroupTemplate {
+	withTopologySpread := func(name string) scheduling.PodGroupTemplate {
 		template := withTopology(name)
-		template.SchedulingConstraints.Distribution = []scheduling.TopologyDistributionConstraint{
-			{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)},
+		template.SchedulingConstraints.TopologySpread = []scheduling.PodGroupTopologySpreadConstraint{
+			{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)},
 		}
 		return template
 	}
@@ -65,17 +65,17 @@ func TestDropDisabledPodGroupTemplateFieldsOfReorderedTemplates(t *testing.T) {
 		"schedulingConstraints": {
 			gates: featuregatetesting.FeatureOverrides{
 				features.TopologyAwareWorkloadScheduling: false,
-				features.PodGroupTopologyDistribution:    false,
+				features.PodGroupTopologySpread:          false,
 			},
 			with:    withTopology,
 			without: plain,
 		},
-		"distribution": {
+		"topologySpread": {
 			gates: featuregatetesting.FeatureOverrides{
 				features.TopologyAwareWorkloadScheduling: true,
-				features.PodGroupTopologyDistribution:    false,
+				features.PodGroupTopologySpread:          false,
 			},
-			with:    withDistribution,
+			with:    withTopologySpread,
 			without: withTopology,
 		},
 		"resourceClaims": {

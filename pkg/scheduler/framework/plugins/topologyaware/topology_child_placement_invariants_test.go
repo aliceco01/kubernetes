@@ -53,7 +53,7 @@ func newChildPlacementCache(t *testing.T, gateOn bool) (*childPlacementCache, co
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    gateOn,
+		features.PodGroupTopologySpread:          gateOn,
 	})
 	metrics.Register()
 	logger, tCtx := ktesting.NewTestContext(t)

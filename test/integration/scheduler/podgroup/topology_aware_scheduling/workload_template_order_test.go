@@ -32,14 +32,14 @@ import (
 )
 
 // TestWorkloadTemplatesReorderedWithGateDisabled checks that an update which only lists the
-// PodGroupTemplates of a Workload in another order keeps the distribution constraints that
-// were stored while PodGroupTopologyDistribution was enabled.
+// PodGroupTemplates of a Workload in another order keeps the topology spread constraints that
+// were stored while PodGroupTopologySpread was enabled.
 func TestWorkloadTemplatesReorderedWithGateDisabled(t *testing.T) {
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    true,
+		features.PodGroupTopologySpread:          true,
 	})
 	tCtx := testutils.InitTestAPIServer(t, "workload-template-order", nil)
 	workloads := tCtx.Client().SchedulingV1beta1().Workloads(tCtx.Namespace())
@@ -52,8 +52,8 @@ func TestWorkloadTemplatesReorderedWithGateDisabled(t *testing.T) {
 	}
 	limited := template("a")
 	limited.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{
-		Distribution: []schedulingv1beta1.TopologyDistributionConstraint{
-			{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)},
+		TopologySpread: []schedulingv1beta1.PodGroupTopologySpreadConstraint{
+			{Type: schedulingv1beta1.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)},
 		},
 	}
 	created, err := workloads.Create(tCtx, &schedulingv1beta1.Workload{
@@ -64,7 +64,7 @@ func TestWorkloadTemplatesReorderedWithGateDisabled(t *testing.T) {
 		t.Fatalf("creating the Workload: %v", err)
 	}
 
-	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodGroupTopologyDistribution, false)
+	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodGroupTopologySpread, false)
 
 	update := created.DeepCopy()
 	slices.Reverse(update.Spec.PodGroupTemplates)

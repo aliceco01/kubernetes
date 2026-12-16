@@ -88,13 +88,13 @@ type cacheImpl struct {
 	genericWorkloadEnabled bool
 	// compositePodGroupEnabled stores the CompositePodGroup feature gate value.
 	compositePodGroupEnabled bool
-	// podGroupTopologyDistributionEnabled stores the PodGroupTopologyDistribution feature gate value.
-	podGroupTopologyDistributionEnabled bool
+	// podGroupTopologySpreadEnabled stores the PodGroupTopologySpread feature gate value.
+	podGroupTopologySpreadEnabled bool
 	// detachedParents maps a group whose API object was deleted, and whose state is still
-	// in the cache, to the parent it was a child of. Only used with PodGroupTopologyDistribution.
+	// in the cache, to the parent it was a child of. Only used with PodGroupTopologySpread.
 	detachedParents map[fwk.EntityKey]fwk.EntityKey
 	// unobservedPodGroups holds the pod groups that have pods in the cache while their API
-	// object was not seen since the scheduler started. Only used with PodGroupTopologyDistribution.
+	// object was not seen since the scheduler started. Only used with PodGroupTopologySpread.
 	unobservedPodGroups sets.Set[fwk.EntityKey]
 	// apiDispatcher is used for the methods that are expected to send API calls.
 	// It's non-nil only if the SchedulerAsyncAPICalls feature gate is enabled.
@@ -130,9 +130,9 @@ func newCache(ctx context.Context, period time.Duration, apiDispatcher fwk.APIDi
 		apiDispatcher:            apiDispatcher,
 		pvcRefCountsDelta:        make(map[string]int),
 
-		podGroupTopologyDistributionEnabled: compositePodGroupEnabled && utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution),
-		detachedParents:                     make(map[fwk.EntityKey]fwk.EntityKey),
-		unobservedPodGroups:                 sets.New[fwk.EntityKey](),
+		podGroupTopologySpreadEnabled: compositePodGroupEnabled && utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologySpread),
+		detachedParents:               make(map[fwk.EntityKey]fwk.EntityKey),
+		unobservedPodGroups:           sets.New[fwk.EntityKey](),
 	}
 }
 
@@ -943,7 +943,7 @@ func (cache *cacheImpl) addPodGroupMember(pod *v1.Pod) {
 // markUnobserved records a pod group whose state was created by a pod, before its API object was seen.
 // Assumes that the cache lock is already held.
 func (cache *cacheImpl) markUnobserved(key fwk.EntityKey) {
-	if cache.podGroupTopologyDistributionEnabled {
+	if cache.podGroupTopologySpreadEnabled {
 		cache.unobservedPodGroups.Insert(key)
 	}
 }
@@ -1346,7 +1346,7 @@ func (cache *cacheImpl) RemoveGenericPodGroup(logger klog.Logger, gpg *fwk.Gener
 				defer func() {
 					// Pods of a deleted child keep holding their topology domain until they are gone,
 					// so the parent keeps track of the child while its state is in the cache.
-					if cache.podGroupTopologyDistributionEnabled && cache.hasGroupState(key) {
+					if cache.podGroupTopologySpreadEnabled && cache.hasGroupState(key) {
 						parent.addDetachedChild(key)
 						cache.detachedParents[key] = parentKey
 					}

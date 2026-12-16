@@ -156,21 +156,18 @@
       "io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingConstraints": {
         "description": "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
         "properties": {
-          "distribution": {
-            "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
-            "items": {
-              "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint"
-            },
-            "type": "array",
-            "x-kubernetes-list-map-keys": [
-              "type"
-            ],
-            "x-kubernetes-list-type": "map"
-          },
           "topology": {
             "description": "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
             "items": {
               "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.TopologyConstraint"
+            },
+            "type": "array",
+            "x-kubernetes-list-type": "atomic"
+          },
+          "topologySpread": {
+            "description": "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
+            "items": {
+              "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint"
             },
             "type": "array",
             "x-kubernetes-list-type": "atomic"
@@ -544,21 +541,18 @@
       "io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingConstraints": {
         "description": "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
         "properties": {
-          "distribution": {
-            "description": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
-            "items": {
-              "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint"
-            },
-            "type": "array",
-            "x-kubernetes-list-map-keys": [
-              "type"
-            ],
-            "x-kubernetes-list-type": "map"
-          },
           "topology": {
             "description": "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
             "items": {
               "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.TopologyConstraint"
+            },
+            "type": "array",
+            "x-kubernetes-list-type": "atomic"
+          },
+          "topologySpread": {
+            "description": "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
+            "items": {
+              "$ref": "#/components/schemas/io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint"
             },
             "type": "array",
             "x-kubernetes-list-type": "atomic"
@@ -769,30 +763,8 @@
         ],
         "type": "object"
       },
-      "io.k8s.api.scheduling.v1alpha3.SingleCompositeDisruptionMode": {
-        "description": "SingleCompositeDisruptionMode means that individual children of a CompositePodGroup can be disrupted or preempted independently.",
-        "type": "object"
-      },
-      "io.k8s.api.scheduling.v1alpha3.SingleDisruptionMode": {
-        "description": "SingleDisruptionMode specifies that children can be disrupted independently.",
-        "type": "object"
-      },
-      "io.k8s.api.scheduling.v1alpha3.TopologyConstraint": {
-        "description": "TopologyConstraint defines a topology constraint for a PodGroup.",
-        "properties": {
-          "key": {
-            "default": "",
-            "description": "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key"
-        ],
-        "type": "object"
-      },
-      "io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint": {
-        "description": "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
+      "io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint": {
+        "description": "PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
         "properties": {
           "groupSelector": {
             "allOf": [
@@ -825,6 +797,28 @@
         },
         "required": [
           "type",
+          "key"
+        ],
+        "type": "object"
+      },
+      "io.k8s.api.scheduling.v1alpha3.SingleCompositeDisruptionMode": {
+        "description": "SingleCompositeDisruptionMode means that individual children of a CompositePodGroup can be disrupted or preempted independently.",
+        "type": "object"
+      },
+      "io.k8s.api.scheduling.v1alpha3.SingleDisruptionMode": {
+        "description": "SingleDisruptionMode specifies that children can be disrupted independently.",
+        "type": "object"
+      },
+      "io.k8s.api.scheduling.v1alpha3.TopologyConstraint": {
+        "description": "TopologyConstraint defines a topology constraint for a PodGroup.",
+        "properties": {
+          "key": {
+            "default": "",
+            "description": "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
+            "type": "string"
+          }
+        },
+        "required": [
           "key"
         ],
         "type": "object"

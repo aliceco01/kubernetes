@@ -65,7 +65,7 @@ func (*compositePodGroupStrategy) PrepareForCreate(ctx context.Context, obj runt
 	cpg := obj.(*scheduling.CompositePodGroup)
 	// Status must not be set by user on create.
 	cpg.Status = scheduling.CompositePodGroupStatus{}
-	dropDisabledPodGroupTopologyDistributionFields(&cpg.Spec, nil)
+	dropDisabledPodGroupTopologySpreadFields(&cpg.Spec, nil)
 }
 
 func (*compositePodGroupStrategy) Validate(ctx context.Context, obj runtime.Object) field.ErrorList {
@@ -95,23 +95,23 @@ func (*compositePodGroupStrategy) PrepareForUpdate(ctx context.Context, obj, old
 	newCPG := obj.(*scheduling.CompositePodGroup)
 	oldCPG := old.(*scheduling.CompositePodGroup)
 	newCPG.Status = oldCPG.Status
-	dropDisabledPodGroupTopologyDistributionFields(&newCPG.Spec, &oldCPG.Spec)
+	dropDisabledPodGroupTopologySpreadFields(&newCPG.Spec, &oldCPG.Spec)
 }
 
-// dropDisabledPodGroupTopologyDistributionFields removes the distribution constraints of the CompositePodGroup when the
-// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
-func dropDisabledPodGroupTopologyDistributionFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTopologyDistributionInUse(oldSpec) {
+// dropDisabledPodGroupTopologySpreadFields removes the topology spread constraints of the CompositePodGroup when the
+// PodGroupTopologySpread feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTopologySpreadFields(spec, oldSpec *scheduling.CompositePodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologySpread) || podGroupTopologySpreadInUse(oldSpec) {
 		return
 	}
 	if spec == nil || spec.SchedulingConstraints == nil {
 		return
 	}
-	spec.SchedulingConstraints.Distribution = nil
+	spec.SchedulingConstraints.TopologySpread = nil
 }
 
-func podGroupTopologyDistributionInUse(spec *scheduling.CompositePodGroupSpec) bool {
-	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.Distribution) > 0
+func podGroupTopologySpreadInUse(spec *scheduling.CompositePodGroupSpec) bool {
+	return spec != nil && spec.SchedulingConstraints != nil && len(spec.SchedulingConstraints.TopologySpread) > 0
 }
 
 func (*compositePodGroupStrategy) ValidateUpdate(ctx context.Context, obj, old runtime.Object) field.ErrorList {

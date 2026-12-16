@@ -28,10 +28,10 @@ import (
 
 // peerGroup is a PodGroup or CompositePodGroup that can count against a peer limit.
 type peerGroup struct {
-	key          fwk.EntityKey
-	labels       labels.Set
-	parent       *fwk.EntityKey
-	distribution []schedulingv1beta1.TopologyDistributionConstraint
+	key            fwk.EntityKey
+	labels         labels.Set
+	parent         *fwk.EntityKey
+	topologySpread []schedulingv1beta1.PodGroupTopologySpreadConstraint
 	// objectless is set for a group that has state in the snapshot and no API object:
 	// it was deleted while its pods run, or the scheduler has not seen its object.
 	// Its labels are not known, so it counts for every selector.
@@ -39,10 +39,10 @@ type peerGroup struct {
 }
 
 // peersConstraint returns the peer limit among the given ones, if any.
-func peersConstraint(distribution []schedulingv1beta1.TopologyDistributionConstraint) *schedulingv1beta1.TopologyDistributionConstraint {
-	for i := range distribution {
-		c := &distribution[i]
-		if c.Type == schedulingv1beta1.TopologyDistributionPeerGroups && c.MaxGroupsPerDomain != nil {
+func peersConstraint(topologySpread []schedulingv1beta1.PodGroupTopologySpreadConstraint) *schedulingv1beta1.PodGroupTopologySpreadConstraint {
+	for i := range topologySpread {
+		c := &topologySpread[i]
+		if c.Type == schedulingv1beta1.PodGroupTopologySpreadPeerGroups && c.MaxGroupsPerDomain != nil {
 			return c
 		}
 	}
@@ -76,14 +76,14 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 	for _, pg := range lister.PodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.PodGroupKey(namespace, pg.Name), labels: pg.Labels, parent: parentKey(pg.Spec.ParentCompositePodGroupName)}
 		if pg.Spec.SchedulingConstraints != nil {
-			g.distribution = pg.Spec.SchedulingConstraints.Distribution
+			g.topologySpread = pg.Spec.SchedulingConstraints.TopologySpread
 		}
 		idx.add(g)
 	}
 	for _, cpg := range lister.CompositePodGroups().List(namespace) {
 		g := &peerGroup{key: fwk.CompositePodGroupKey(namespace, cpg.Name), labels: cpg.Labels, parent: parentKey(cpg.Spec.ParentCompositePodGroupName)}
 		if cpg.Spec.SchedulingConstraints != nil {
-			g.distribution = cpg.Spec.SchedulingConstraints.Distribution
+			g.topologySpread = cpg.Spec.SchedulingConstraints.TopologySpread
 		}
 		idx.add(g)
 	}
@@ -93,7 +93,7 @@ func newPeerIndex(lister fwk.SharedLister, namespace string) *peerIndex {
 func (idx *peerIndex) add(g *peerGroup) {
 	idx.groups = append(idx.groups, g)
 	idx.byKey[g.key] = g
-	if peersConstraint(g.distribution) != nil {
+	if peersConstraint(g.topologySpread) != nil {
 		idx.hasPeerLimit = true
 	}
 }
@@ -255,7 +255,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 	idx.addObjectless(pgi.GetNamespace())
 
 	var own *childPlacementConstraint
-	if c := peersConstraint(self.distribution); c != nil {
+	if c := peersConstraint(self.topologySpread); c != nil {
 		selector, err := metav1.LabelSelectorAsSelector(c.GroupSelector)
 		if err != nil {
 			return nil, nil, fmt.Errorf("parsing groupSelector of %s: %w", self.key, err)
@@ -278,7 +278,7 @@ func (pl *TopologyPlacement) getPeerConstraints(pgi fwk.PodGroupInfo) (*childPla
 
 	var blocked map[string]sets.Set[string]
 	for _, g := range idx.groups {
-		c := peersConstraint(g.distribution)
+		c := peersConstraint(g.topologySpread)
 		if c == nil || idx.sameBranch(self.key, g.key) {
 			continue
 		}

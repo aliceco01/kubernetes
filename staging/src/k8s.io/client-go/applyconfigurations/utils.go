@@ -2014,10 +2014,10 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &applyconfigurationsschedulingv1alpha3.PodGroupStatusApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("PodGroupTemplate"):
 		return &applyconfigurationsschedulingv1alpha3.PodGroupTemplateApplyConfiguration{}
+	case schedulingv1alpha3.SchemeGroupVersion.WithKind("PodGroupTopologySpreadConstraint"):
+		return &applyconfigurationsschedulingv1alpha3.PodGroupTopologySpreadConstraintApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TopologyConstraint"):
 		return &applyconfigurationsschedulingv1alpha3.TopologyConstraintApplyConfiguration{}
-	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TopologyDistributionConstraint"):
-		return &applyconfigurationsschedulingv1alpha3.TopologyDistributionConstraintApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("TypedLocalObjectReference"):
 		return &applyconfigurationsschedulingv1alpha3.TypedLocalObjectReferenceApplyConfiguration{}
 	case schedulingv1alpha3.SchemeGroupVersion.WithKind("Workload"):
@@ -2064,12 +2064,12 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &applyconfigurationsschedulingv1beta1.PodGroupStatusApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("PodGroupTemplate"):
 		return &applyconfigurationsschedulingv1beta1.PodGroupTemplateApplyConfiguration{}
+	case schedulingv1beta1.SchemeGroupVersion.WithKind("PodGroupTopologySpreadConstraint"):
+		return &applyconfigurationsschedulingv1beta1.PodGroupTopologySpreadConstraintApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("PriorityClass"):
 		return &applyconfigurationsschedulingv1beta1.PriorityClassApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("TopologyConstraint"):
 		return &applyconfigurationsschedulingv1beta1.TopologyConstraintApplyConfiguration{}
-	case schedulingv1beta1.SchemeGroupVersion.WithKind("TopologyDistributionConstraint"):
-		return &applyconfigurationsschedulingv1beta1.TopologyDistributionConstraintApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("TypedLocalObjectReference"):
 		return &applyconfigurationsschedulingv1beta1.TypedLocalObjectReferenceApplyConfiguration{}
 	case schedulingv1beta1.SchemeGroupVersion.WithKind("Workload"):

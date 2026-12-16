@@ -58,7 +58,7 @@ func podLimitTestAssignedPod(name, node string, priority int32) *v1.Pod {
 // withPodLimitPerZone sets a limit of one pod of the group per zone.
 func withPodLimitPerZone(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.PodGroup {
 	pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{
-		Distribution: []schedulingv1beta1.TopologyDistributionConstraint{{Type: schedulingv1beta1.TopologyDistributionPods, Key: "zone", MaxPodsPerDomain: ptr.To[int32](1)}},
+		TopologySpread: []schedulingv1beta1.PodGroupTopologySpreadConstraint{{Type: schedulingv1beta1.PodGroupTopologySpreadPods, Key: "zone", MaxPodsPerDomain: ptr.To[int32](1)}},
 	}
 	return pg
 }
@@ -188,7 +188,7 @@ func TestPodLimitPreemption(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    !tt.gateDisabled,
+				features.PodGroupTopologySpread:          !tt.gateDisabled,
 			})
 			testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-pod-limit-preemption",
 				scheduler.WithPodMaxBackoffSeconds(0),

@@ -28,14 +28,14 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
+func TestDropDisabledPodGroupTopologySpreadFields(t *testing.T) {
 	// Validation rejects a child limit on a PodGroup, but with the gate off it must be dropped before that.
-	rackChildLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
-	podGroupWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
+	rackChildLimit := scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+	podGroupWith := func(topologySpread ...scheduling.PodGroupTopologySpreadConstraint) *scheduling.PodGroup {
 		return &scheduling.PodGroup{Spec: scheduling.PodGroupSpec{
 			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
-				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
-				Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
+				Topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+				TopologySpread: append([]scheduling.PodGroupTopologySpreadConstraint(nil), topologySpread...),
 			},
 		}}
 	}
@@ -51,7 +51,7 @@ func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 			obj:      podGroupWith(rackChildLimit),
 			expected: podGroupWith(rackChildLimit),
 		},
-		"gate off: distribution dropped on create, topology kept": {
+		"gate off: topologySpread dropped on create, topology kept": {
 			obj:      podGroupWith(rackChildLimit),
 			expected: podGroupWith(),
 		},
@@ -72,7 +72,7 @@ func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               tc.gate,
-				features.PodGroupTopologyDistribution:    tc.gate,
+				features.PodGroupTopologySpread:          tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			dropDisabledPodGroupFields(obj, tc.old)

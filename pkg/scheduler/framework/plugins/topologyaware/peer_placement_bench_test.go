@@ -61,7 +61,7 @@ func BenchmarkGetPeerConstraints(b *testing.B) {
 					features.GenericWorkload:                 true,
 					features.TopologyAwareWorkloadScheduling: true,
 					features.CompositePodGroup:               true,
-					features.PodGroupTopologyDistribution:    true,
+					features.PodGroupTopologySpread:          true,
 				})
 				_, tCtx := ktesting.NewTestContext(b)
 

@@ -276,10 +276,10 @@ func Validate_CompositePodGroupSchedulingConstraints(
 		errs = append(errs, fn(fldPath.Child("topology"), obj.Topology, oldVal, oldObj != nil)...)
 	}
 
-	{ // field CompositePodGroupSchedulingConstraints.Distribution
+	{ // field CompositePodGroupSchedulingConstraints.TopologySpread
 		fn := func(
 			fldPath *field.Path,
-			obj, oldObj []TopologyDistributionConstraint,
+			obj, oldObj []PodGroupTopologySpreadConstraint,
 			oldValueCorrelated bool) (errs field.ErrorList) {
 			// don't revalidate unchanged data
 			if oldValueCorrelated && op.Type == operation.Update {
@@ -301,25 +301,25 @@ func Validate_CompositePodGroupSchedulingConstraints(
 			}
 			// lists with map semantics require unique keys
 			if e := validate.ValSliceUnique(ctx, op, fldPath, obj, oldObj,
-				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+				func(a *PodGroupTopologySpreadConstraint, b *PodGroupTopologySpreadConstraint) bool {
 					return a.Type == b.Type
 				}); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			// iterate the list and call the type's validation function
 			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj,
-				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+				func(a *PodGroupTopologySpreadConstraint, b *PodGroupTopologySpreadConstraint) bool {
 					return a.Type == b.Type
-				}, validate.SemanticDeepEqual, Validate_TopologyDistributionConstraint); len(e) != 0 {
+				}, validate.SemanticDeepEqual, Validate_PodGroupTopologySpreadConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *CompositePodGroupSchedulingConstraints) []TopologyDistributionConstraint {
-				return oldObj.Distribution
+			func(oldObj *CompositePodGroupSchedulingConstraints) []PodGroupTopologySpreadConstraint {
+				return oldObj.TopologySpread
 			})
-		errs = append(errs, fn(fldPath.Child("distribution"), obj.Distribution, oldVal, oldObj != nil)...)
+		errs = append(errs, fn(fldPath.Child("topologySpread"), obj.TopologySpread, oldVal, oldObj != nil)...)
 	}
 
 	return errs
@@ -1469,10 +1469,10 @@ func Validate_PodGroupSchedulingConstraints(
 		errs = append(errs, fn(fldPath.Child("topology"), obj.Topology, oldVal, oldObj != nil)...)
 	}
 
-	{ // field PodGroupSchedulingConstraints.Distribution
+	{ // field PodGroupSchedulingConstraints.TopologySpread
 		fn := func(
 			fldPath *field.Path,
-			obj, oldObj []TopologyDistributionConstraint,
+			obj, oldObj []PodGroupTopologySpreadConstraint,
 			oldValueCorrelated bool) (errs field.ErrorList) {
 			// don't revalidate unchanged data
 			if oldValueCorrelated && op.Type == operation.Update {
@@ -1494,25 +1494,25 @@ func Validate_PodGroupSchedulingConstraints(
 			}
 			// lists with map semantics require unique keys
 			if e := validate.ValSliceUnique(ctx, op, fldPath, obj, oldObj,
-				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+				func(a *PodGroupTopologySpreadConstraint, b *PodGroupTopologySpreadConstraint) bool {
 					return a.Type == b.Type
 				}); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			// iterate the list and call the type's validation function
 			if e := validate.EachValSliceVal(ctx, op, fldPath, obj, oldObj,
-				func(a *TopologyDistributionConstraint, b *TopologyDistributionConstraint) bool {
+				func(a *PodGroupTopologySpreadConstraint, b *PodGroupTopologySpreadConstraint) bool {
 					return a.Type == b.Type
-				}, validate.SemanticDeepEqual, Validate_TopologyDistributionConstraint); len(e) != 0 {
+				}, validate.SemanticDeepEqual, Validate_PodGroupTopologySpreadConstraint); len(e) != 0 {
 				errs = append(errs, e...)
 			}
 			return
 		}
 		oldVal := safe.Field(oldObj,
-			func(oldObj *PodGroupSchedulingConstraints) []TopologyDistributionConstraint {
-				return oldObj.Distribution
+			func(oldObj *PodGroupSchedulingConstraints) []PodGroupTopologySpreadConstraint {
+				return oldObj.TopologySpread
 			})
-		errs = append(errs, fn(fldPath.Child("distribution"), obj.Distribution, oldVal, oldObj != nil)...)
+		errs = append(errs, fn(fldPath.Child("topologySpread"), obj.TopologySpread, oldVal, oldObj != nil)...)
 	}
 
 	return errs
@@ -2341,6 +2341,183 @@ func Validate_PodGroupTemplate(
 	return errs
 }
 
+// Validate_PodGroupTopologySpreadConstraint validates an instance of PodGroupTopologySpreadConstraint according
+// to declarative validation rules in the API schema.
+func Validate_PodGroupTopologySpreadConstraint(
+	ctx context.Context, op operation.Operation, fldPath *field.Path,
+	obj, oldObj *PodGroupTopologySpreadConstraint) (errs field.ErrorList) {
+
+	{ // field PodGroupTopologySpreadConstraint.Type
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *PodGroupTopologySpreadType,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.RequiredValue(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				errs = append(errs, e...)
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			// call the type's validation function
+			errs = append(errs, Validate_PodGroupTopologySpreadType(ctx, op, fldPath, obj, oldObj)...)
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *PodGroupTopologySpreadConstraint) *PodGroupTopologySpreadType {
+				return &oldObj.Type
+			})
+		errs = append(errs, fn(fldPath.Child("type"), &obj.Type, oldVal, oldObj != nil)...)
+	}
+
+	{ // field PodGroupTopologySpreadConstraint.Key
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *string,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.RequiredValue(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				errs = append(errs, e...)
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			if e := validate.LabelKey(ctx, op, fldPath, obj, oldObj); len(e) != 0 {
+				errs = append(errs, e...)
+			}
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *PodGroupTopologySpreadConstraint) *string {
+				return &oldObj.Key
+			})
+		errs = append(errs, fn(fldPath.Child("key"), &obj.Key, oldVal, oldObj != nil)...)
+	}
+
+	{ // field PodGroupTopologySpreadConstraint.MaxGroupsPerDomain
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *int32,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			if e := validate.Minimum(ctx, op, fldPath, obj, oldObj, 1); len(e) != 0 {
+				errs = append(errs, e...)
+			}
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *PodGroupTopologySpreadConstraint) *int32 {
+				return oldObj.MaxGroupsPerDomain
+			})
+		errs = append(errs, fn(fldPath.Child("maxGroupsPerDomain"), obj.MaxGroupsPerDomain, oldVal, oldObj != nil)...)
+	}
+
+	{ // field PodGroupTopologySpreadConstraint.MaxPodsPerDomain
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *int32,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			if e := validate.Minimum(ctx, op, fldPath, obj, oldObj, 1); len(e) != 0 {
+				errs = append(errs, e...)
+			}
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *PodGroupTopologySpreadConstraint) *int32 {
+				return oldObj.MaxPodsPerDomain
+			})
+		errs = append(errs, fn(fldPath.Child("maxPodsPerDomain"), obj.MaxPodsPerDomain, oldVal, oldObj != nil)...)
+	}
+
+	{ // field PodGroupTopologySpreadConstraint.GroupSelector
+		fn := func(
+			fldPath *field.Path,
+			obj, oldObj *v1.LabelSelector,
+			oldValueCorrelated bool) (errs field.ErrorList) {
+			// don't revalidate unchanged data
+			if oldValueCorrelated && op.Type == operation.Update {
+				if validate.SemanticDeepEqual(obj, oldObj) {
+					return nil
+				}
+			}
+			// call field-attached validations
+			earlyReturn := false
+			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
+				earlyReturn = true
+			}
+			if earlyReturn {
+				return // do not proceed
+			}
+			return
+		}
+		oldVal := safe.Field(oldObj,
+			func(oldObj *PodGroupTopologySpreadConstraint) *v1.LabelSelector {
+				return oldObj.GroupSelector
+			})
+		errs = append(errs, fn(fldPath.Child("groupSelector"), obj.GroupSelector, oldVal, oldObj != nil)...)
+	}
+
+	return errs
+}
+
+var symbolsForPodGroupTopologySpreadType = sets.New(PodGroupTopologySpreadChildGroups, PodGroupTopologySpreadPeerGroups, PodGroupTopologySpreadPods)
+
+// Validate_PodGroupTopologySpreadType validates an instance of PodGroupTopologySpreadType according
+// to declarative validation rules in the API schema.
+func Validate_PodGroupTopologySpreadType(
+	ctx context.Context, op operation.Operation, fldPath *field.Path,
+	obj, oldObj *PodGroupTopologySpreadType) (errs field.ErrorList) {
+
+	if e := validate.Enum(ctx, op, fldPath, obj, oldObj, symbolsForPodGroupTopologySpreadType, nil); len(e) != 0 {
+		errs = append(errs, e...)
+	}
+
+	return errs
+}
+
 var symbolsForPreemptionPolicy = sets.New(PreemptLowerPriority, PreemptNever)
 
 // Validate_PreemptionPolicy validates an instance of PreemptionPolicy according
@@ -2392,183 +2569,6 @@ func Validate_TopologyConstraint(
 				return &oldObj.Key
 			})
 		errs = append(errs, fn(fldPath.Child("key"), &obj.Key, oldVal, oldObj != nil)...)
-	}
-
-	return errs
-}
-
-// Validate_TopologyDistributionConstraint validates an instance of TopologyDistributionConstraint according
-// to declarative validation rules in the API schema.
-func Validate_TopologyDistributionConstraint(
-	ctx context.Context, op operation.Operation, fldPath *field.Path,
-	obj, oldObj *TopologyDistributionConstraint) (errs field.ErrorList) {
-
-	{ // field TopologyDistributionConstraint.Type
-		fn := func(
-			fldPath *field.Path,
-			obj, oldObj *TopologyDistributionType,
-			oldValueCorrelated bool) (errs field.ErrorList) {
-			// don't revalidate unchanged data
-			if oldValueCorrelated && op.Type == operation.Update {
-				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
-					return nil
-				}
-			}
-			// call field-attached validations
-			earlyReturn := false
-			if e := validate.RequiredValue(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
-				errs = append(errs, e...)
-				earlyReturn = true
-			}
-			if earlyReturn {
-				return // do not proceed
-			}
-			// call the type's validation function
-			errs = append(errs, Validate_TopologyDistributionType(ctx, op, fldPath, obj, oldObj)...)
-			return
-		}
-		oldVal := safe.Field(oldObj,
-			func(oldObj *TopologyDistributionConstraint) *TopologyDistributionType {
-				return &oldObj.Type
-			})
-		errs = append(errs, fn(fldPath.Child("type"), &obj.Type, oldVal, oldObj != nil)...)
-	}
-
-	{ // field TopologyDistributionConstraint.Key
-		fn := func(
-			fldPath *field.Path,
-			obj, oldObj *string,
-			oldValueCorrelated bool) (errs field.ErrorList) {
-			// don't revalidate unchanged data
-			if oldValueCorrelated && op.Type == operation.Update {
-				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
-					return nil
-				}
-			}
-			// call field-attached validations
-			earlyReturn := false
-			if e := validate.RequiredValue(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
-				errs = append(errs, e...)
-				earlyReturn = true
-			}
-			if earlyReturn {
-				return // do not proceed
-			}
-			if e := validate.LabelKey(ctx, op, fldPath, obj, oldObj); len(e) != 0 {
-				errs = append(errs, e...)
-			}
-			return
-		}
-		oldVal := safe.Field(oldObj,
-			func(oldObj *TopologyDistributionConstraint) *string {
-				return &oldObj.Key
-			})
-		errs = append(errs, fn(fldPath.Child("key"), &obj.Key, oldVal, oldObj != nil)...)
-	}
-
-	{ // field TopologyDistributionConstraint.MaxGroupsPerDomain
-		fn := func(
-			fldPath *field.Path,
-			obj, oldObj *int32,
-			oldValueCorrelated bool) (errs field.ErrorList) {
-			// don't revalidate unchanged data
-			if oldValueCorrelated && op.Type == operation.Update {
-				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
-					return nil
-				}
-			}
-			// call field-attached validations
-			earlyReturn := false
-			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
-				earlyReturn = true
-			}
-			if earlyReturn {
-				return // do not proceed
-			}
-			if e := validate.Minimum(ctx, op, fldPath, obj, oldObj, 1); len(e) != 0 {
-				errs = append(errs, e...)
-			}
-			return
-		}
-		oldVal := safe.Field(oldObj,
-			func(oldObj *TopologyDistributionConstraint) *int32 {
-				return oldObj.MaxGroupsPerDomain
-			})
-		errs = append(errs, fn(fldPath.Child("maxGroupsPerDomain"), obj.MaxGroupsPerDomain, oldVal, oldObj != nil)...)
-	}
-
-	{ // field TopologyDistributionConstraint.MaxPodsPerDomain
-		fn := func(
-			fldPath *field.Path,
-			obj, oldObj *int32,
-			oldValueCorrelated bool) (errs field.ErrorList) {
-			// don't revalidate unchanged data
-			if oldValueCorrelated && op.Type == operation.Update {
-				if obj == oldObj || (obj != nil && oldObj != nil && *obj == *oldObj) {
-					return nil
-				}
-			}
-			// call field-attached validations
-			earlyReturn := false
-			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
-				earlyReturn = true
-			}
-			if earlyReturn {
-				return // do not proceed
-			}
-			if e := validate.Minimum(ctx, op, fldPath, obj, oldObj, 1); len(e) != 0 {
-				errs = append(errs, e...)
-			}
-			return
-		}
-		oldVal := safe.Field(oldObj,
-			func(oldObj *TopologyDistributionConstraint) *int32 {
-				return oldObj.MaxPodsPerDomain
-			})
-		errs = append(errs, fn(fldPath.Child("maxPodsPerDomain"), obj.MaxPodsPerDomain, oldVal, oldObj != nil)...)
-	}
-
-	{ // field TopologyDistributionConstraint.GroupSelector
-		fn := func(
-			fldPath *field.Path,
-			obj, oldObj *v1.LabelSelector,
-			oldValueCorrelated bool) (errs field.ErrorList) {
-			// don't revalidate unchanged data
-			if oldValueCorrelated && op.Type == operation.Update {
-				if validate.SemanticDeepEqual(obj, oldObj) {
-					return nil
-				}
-			}
-			// call field-attached validations
-			earlyReturn := false
-			if e := validate.OptionalPointer(ctx, op, fldPath, obj, oldObj).MarkShortCircuit(); len(e) != 0 {
-				earlyReturn = true
-			}
-			if earlyReturn {
-				return // do not proceed
-			}
-			return
-		}
-		oldVal := safe.Field(oldObj,
-			func(oldObj *TopologyDistributionConstraint) *v1.LabelSelector {
-				return oldObj.GroupSelector
-			})
-		errs = append(errs, fn(fldPath.Child("groupSelector"), obj.GroupSelector, oldVal, oldObj != nil)...)
-	}
-
-	return errs
-}
-
-var symbolsForTopologyDistributionType = sets.New(TopologyDistributionChildGroups, TopologyDistributionPeerGroups, TopologyDistributionPods)
-
-// Validate_TopologyDistributionType validates an instance of TopologyDistributionType according
-// to declarative validation rules in the API schema.
-func Validate_TopologyDistributionType(
-	ctx context.Context, op operation.Operation, fldPath *field.Path,
-	obj, oldObj *TopologyDistributionType) (errs field.ErrorList) {
-
-	if e := validate.Enum(ctx, op, fldPath, obj, oldObj, symbolsForTopologyDistributionType, nil); len(e) != 0 {
-		errs = append(errs, e...)
 	}
 
 	return errs

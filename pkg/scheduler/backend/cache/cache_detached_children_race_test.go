@@ -37,7 +37,7 @@ func TestCache_DetachedChildrenConcurrentRead(t *testing.T) {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    true,
+		features.PodGroupTopologySpread:          true,
 	})
 	const ns = "ns1"
 	logger, ctx := ktesting.NewTestContext(t)
@@ -86,7 +86,7 @@ func TestCache_UnobservedPodGroupsConcurrentRead(t *testing.T) {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    true,
+		features.PodGroupTopologySpread:          true,
 	})
 	const ns = "ns1"
 	logger, ctx := ktesting.NewTestContext(t)

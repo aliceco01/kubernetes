@@ -89,28 +89,28 @@ func init() {
 			"spec.schedulingConstraints": {
 				{ErrorType: "FieldValueInvalid", Origin: "immutable"},
 			},
-			"spec.schedulingConstraints.distribution": {
+			"spec.schedulingConstraints.topology": {
 				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
-			"spec.schedulingConstraints.distribution[*]": {
+			"spec.schedulingConstraints.topologySpread": {
+				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
+			},
+			"spec.schedulingConstraints.topologySpread[*]": {
 				{ErrorType: "FieldValueDuplicate"},
 			},
-			"spec.schedulingConstraints.distribution[*].key": {
+			"spec.schedulingConstraints.topologySpread[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},
 				{ErrorType: "FieldValueRequired"},
 			},
-			"spec.schedulingConstraints.distribution[*].maxGroupsPerDomain": {
+			"spec.schedulingConstraints.topologySpread[*].maxGroupsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.schedulingConstraints.distribution[*].maxPodsPerDomain": {
+			"spec.schedulingConstraints.topologySpread[*].maxPodsPerDomain": {
 				{ErrorType: "FieldValueInvalid", Origin: "minimum"},
 			},
-			"spec.schedulingConstraints.distribution[*].type": {
+			"spec.schedulingConstraints.topologySpread[*].type": {
 				{ErrorType: "FieldValueNotSupported"},
 				{ErrorType: "FieldValueRequired"},
-			},
-			"spec.schedulingConstraints.topology": {
-				{ErrorType: "FieldValueTooMany", Origin: "maxItems"},
 			},
 			"spec.schedulingConstraints.topology[*].key": {
 				{ErrorType: "FieldValueInvalid", Origin: "format=k8s-label-key"},

@@ -936,9 +936,9 @@ const (
 	// owner: @aliceco01
 	// kep: https://kep.k8s.io/6545
 	//
-	// Enables the distribution list on PodGroup and CompositePodGroup scheduling constraints,
+	// Enables the topologySpread list on PodGroup and CompositePodGroup scheduling constraints,
 	// limiting how many groups or pods the scheduler places in one topology domain.
-	PodGroupTopologyDistribution featuregate.Feature = "PodGroupTopologyDistribution"
+	PodGroupTopologySpread featuregate.Feature = "PodGroupTopologySpread"
 
 	// owner: @KevinTMtz
 	// kep: https://kep.k8s.io/5526
@@ -1998,7 +1998,7 @@ var defaultVersionedKubernetesFeatureGates = map[featuregate.Feature]featuregate
 	},
 
 	// TODO: move to 1.39 once the binary version on master is bumped.
-	PodGroupTopologyDistribution: {
+	PodGroupTopologySpread: {
 		{Version: version.MustParse("1.38"), Default: false, PreRelease: featuregate.Alpha},
 	},
 
@@ -2809,7 +2809,7 @@ var defaultKubernetesFeatureGateDependencies = map[featuregate.Feature][]feature
 	PodFailurePolicyName: {},
 
 	// Constraints on a PodGroup work without CompositePodGroup.
-	PodGroupTopologyDistribution: {TopologyAwareWorkloadScheduling},
+	PodGroupTopologySpread: {TopologyAwareWorkloadScheduling},
 
 	PodLevelResourceManagers: {PodLevelResources},
 

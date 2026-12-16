@@ -24,15 +24,15 @@ import (
 	fwk "k8s.io/kube-scheduler/framework"
 )
 
-// The distribution types this scheduler enforces on each kind of group.
+// The topologySpread types this scheduler enforces on each kind of group.
 var (
-	podGroupDistributionTypes = sets.New(
-		schedulingv1beta1.TopologyDistributionPeerGroups,
-		schedulingv1beta1.TopologyDistributionPods,
+	podGroupTopologySpreadTypes = sets.New(
+		schedulingv1beta1.PodGroupTopologySpreadPeerGroups,
+		schedulingv1beta1.PodGroupTopologySpreadPods,
 	)
-	compositePodGroupDistributionTypes = sets.New(
-		schedulingv1beta1.TopologyDistributionChildGroups,
-		schedulingv1beta1.TopologyDistributionPeerGroups,
+	compositePodGroupTopologySpreadTypes = sets.New(
+		schedulingv1beta1.PodGroupTopologySpreadChildGroups,
+		schedulingv1beta1.PodGroupTopologySpreadPeerGroups,
 	)
 )
 
@@ -40,22 +40,22 @@ var (
 // group that takes the supported types: its type is not one of them, or a field its type
 // requires is not set. API validation rejects both, so such a constraint comes from an
 // API server that knows a type this scheduler does not.
-func unenforceableConstraint(distribution []schedulingv1beta1.TopologyDistributionConstraint, supported sets.Set[schedulingv1beta1.TopologyDistributionType]) *schedulingv1beta1.TopologyDistributionConstraint {
-	for i := range distribution {
-		c := &distribution[i]
+func unenforceableConstraint(topologySpread []schedulingv1beta1.PodGroupTopologySpreadConstraint, supported sets.Set[schedulingv1beta1.PodGroupTopologySpreadType]) *schedulingv1beta1.PodGroupTopologySpreadConstraint {
+	for i := range topologySpread {
+		c := &topologySpread[i]
 		if !supported.Has(c.Type) {
 			return c
 		}
 		switch c.Type {
-		case schedulingv1beta1.TopologyDistributionChildGroups:
+		case schedulingv1beta1.PodGroupTopologySpreadChildGroups:
 			if c.MaxGroupsPerDomain == nil {
 				return c
 			}
-		case schedulingv1beta1.TopologyDistributionPeerGroups:
+		case schedulingv1beta1.PodGroupTopologySpreadPeerGroups:
 			if c.MaxGroupsPerDomain == nil || c.GroupSelector == nil {
 				return c
 			}
-		case schedulingv1beta1.TopologyDistributionPods:
+		case schedulingv1beta1.PodGroupTopologySpreadPods:
 			if c.MaxPodsPerDomain == nil {
 				return c
 			}
@@ -64,19 +64,19 @@ func unenforceableConstraint(distribution []schedulingv1beta1.TopologyDistributi
 	return nil
 }
 
-// unenforceableDistribution returns a status when the group, or a CompositePodGroup above
-// it, has a distribution constraint this scheduler cannot enforce. Every constraint is a
+// unenforceableTopologySpread returns a status when the group, or a CompositePodGroup above
+// it, has a topology spread constraint this scheduler cannot enforce. Every constraint is a
 // hard limit, so the group stays pending instead of being placed without it.
 // Exactly one of pg and cpg is set.
-func unenforceableDistribution(lister fwk.SharedLister, namespace string, pg *schedulingv1beta1.PodGroup, cpg *schedulingv1beta1.CompositePodGroup) *fwk.Status {
-	status := func(c *schedulingv1beta1.TopologyDistributionConstraint, kind, name string) *fwk.Status {
-		return fwk.NewStatus(fwk.UnschedulableAndUnresolvable, fmt.Sprintf("distribution constraint of type %q on %s %q cannot be enforced by this scheduler", c.Type, kind, name))
+func unenforceableTopologySpread(lister fwk.SharedLister, namespace string, pg *schedulingv1beta1.PodGroup, cpg *schedulingv1beta1.CompositePodGroup) *fwk.Status {
+	status := func(c *schedulingv1beta1.PodGroupTopologySpreadConstraint, kind, name string) *fwk.Status {
+		return fwk.NewStatus(fwk.UnschedulableAndUnresolvable, fmt.Sprintf("topology spread constraint of type %q on %s %q cannot be enforced by this scheduler", c.Type, kind, name))
 	}
 	checkComposite := func(group *schedulingv1beta1.CompositePodGroup) *fwk.Status {
 		if group.Spec.SchedulingConstraints == nil {
 			return nil
 		}
-		if c := unenforceableConstraint(group.Spec.SchedulingConstraints.Distribution, compositePodGroupDistributionTypes); c != nil {
+		if c := unenforceableConstraint(group.Spec.SchedulingConstraints.TopologySpread, compositePodGroupTopologySpreadTypes); c != nil {
 			return status(c, "CompositePodGroup", group.Name)
 		}
 		return nil
@@ -86,7 +86,7 @@ func unenforceableDistribution(lister fwk.SharedLister, namespace string, pg *sc
 	switch {
 	case pg != nil:
 		if pg.Spec.SchedulingConstraints != nil {
-			if c := unenforceableConstraint(pg.Spec.SchedulingConstraints.Distribution, podGroupDistributionTypes); c != nil {
+			if c := unenforceableConstraint(pg.Spec.SchedulingConstraints.TopologySpread, podGroupTopologySpreadTypes); c != nil {
 				return status(c, "PodGroup", pg.Name)
 			}
 		}

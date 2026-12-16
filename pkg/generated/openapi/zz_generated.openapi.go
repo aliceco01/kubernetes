@@ -1253,10 +1253,10 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1alpha3.PodGroupSpec{}.OpenAPIModelName():                                                            schema_k8sio_api_scheduling_v1alpha3_PodGroupSpec(ref),
 		schedulingv1alpha3.PodGroupStatus{}.OpenAPIModelName():                                                          schema_k8sio_api_scheduling_v1alpha3_PodGroupStatus(ref),
 		schedulingv1alpha3.PodGroupTemplate{}.OpenAPIModelName():                                                        schema_k8sio_api_scheduling_v1alpha3_PodGroupTemplate(ref),
+		schedulingv1alpha3.PodGroupTopologySpreadConstraint{}.OpenAPIModelName():                                        schema_k8sio_api_scheduling_v1alpha3_PodGroupTopologySpreadConstraint(ref),
 		schedulingv1alpha3.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                           schema_k8sio_api_scheduling_v1alpha3_SingleCompositeDisruptionMode(ref),
 		schedulingv1alpha3.SingleDisruptionMode{}.OpenAPIModelName():                                                    schema_k8sio_api_scheduling_v1alpha3_SingleDisruptionMode(ref),
 		schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName():                                                      schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref),
-		schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName():                                          schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref),
 		schedulingv1alpha3.TypedLocalObjectReference{}.OpenAPIModelName():                                               schema_k8sio_api_scheduling_v1alpha3_TypedLocalObjectReference(ref),
 		schedulingv1alpha3.Workload{}.OpenAPIModelName():                                                                schema_k8sio_api_scheduling_v1alpha3_Workload(ref),
 		schedulingv1alpha3.WorkloadList{}.OpenAPIModelName():                                                            schema_k8sio_api_scheduling_v1alpha3_WorkloadList(ref),
@@ -1286,12 +1286,12 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		schedulingv1beta1.PodGroupSpec{}.OpenAPIModelName():                                                             schema_k8sio_api_scheduling_v1beta1_PodGroupSpec(ref),
 		schedulingv1beta1.PodGroupStatus{}.OpenAPIModelName():                                                           schema_k8sio_api_scheduling_v1beta1_PodGroupStatus(ref),
 		schedulingv1beta1.PodGroupTemplate{}.OpenAPIModelName():                                                         schema_k8sio_api_scheduling_v1beta1_PodGroupTemplate(ref),
+		schedulingv1beta1.PodGroupTopologySpreadConstraint{}.OpenAPIModelName():                                         schema_k8sio_api_scheduling_v1beta1_PodGroupTopologySpreadConstraint(ref),
 		schedulingv1beta1.PriorityClass{}.OpenAPIModelName():                                                            schema_k8sio_api_scheduling_v1beta1_PriorityClass(ref),
 		schedulingv1beta1.PriorityClassList{}.OpenAPIModelName():                                                        schema_k8sio_api_scheduling_v1beta1_PriorityClassList(ref),
 		schedulingv1beta1.SingleCompositeDisruptionMode{}.OpenAPIModelName():                                            schema_k8sio_api_scheduling_v1beta1_SingleCompositeDisruptionMode(ref),
 		schedulingv1beta1.SingleDisruptionMode{}.OpenAPIModelName():                                                     schema_k8sio_api_scheduling_v1beta1_SingleDisruptionMode(ref),
 		schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName():                                                       schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref),
-		schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName():                                           schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref),
 		schedulingv1beta1.TypedLocalObjectReference{}.OpenAPIModelName():                                                schema_k8sio_api_scheduling_v1beta1_TypedLocalObjectReference(ref),
 		schedulingv1beta1.Workload{}.OpenAPIModelName():                                                                 schema_k8sio_api_scheduling_v1beta1_Workload(ref),
 		schedulingv1beta1.WorkloadList{}.OpenAPIModelName():                                                             schema_k8sio_api_scheduling_v1beta1_WorkloadList(ref),
@@ -58079,22 +58079,19 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 							},
 						},
 					},
-					"distribution": {
+					"topologySpread": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-map-keys": []interface{}{
-									"type",
-								},
-								"x-kubernetes-list-type": "map",
+								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1alpha3.PodGroupTopologySpreadConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -58104,7 +58101,7 @@ func schema_k8sio_api_scheduling_v1alpha3_CompositePodGroupSchedulingConstraints
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.PodGroupTopologySpreadConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58615,22 +58612,19 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 							},
 						},
 					},
-					"distribution": {
+					"topologySpread": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-map-keys": []interface{}{
-									"type",
-								},
-								"x-kubernetes-list-type": "map",
+								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1alpha3.PodGroupTopologySpreadConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -58640,7 +58634,7 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupSchedulingConstraints(ref comm
 			},
 		},
 		Dependencies: []string{
-			schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyDistributionConstraint{}.OpenAPIModelName()},
+			schedulingv1alpha3.PodGroupTopologySpreadConstraint{}.OpenAPIModelName(), schedulingv1alpha3.TopologyConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -58926,55 +58920,11 @@ func schema_k8sio_api_scheduling_v1alpha3_PodGroupTemplate(ref common.ReferenceC
 	}
 }
 
-func schema_k8sio_api_scheduling_v1alpha3_SingleCompositeDisruptionMode(ref common.ReferenceCallback) common.OpenAPIDefinition {
+func schema_k8sio_api_scheduling_v1alpha3_PodGroupTopologySpreadConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "SingleCompositeDisruptionMode means that individual children of a CompositePodGroup can be disrupted or preempted independently.",
-				Type:        []string{"object"},
-			},
-		},
-	}
-}
-
-func schema_k8sio_api_scheduling_v1alpha3_SingleDisruptionMode(ref common.ReferenceCallback) common.OpenAPIDefinition {
-	return common.OpenAPIDefinition{
-		Schema: spec.Schema{
-			SchemaProps: spec.SchemaProps{
-				Description: "SingleDisruptionMode specifies that children can be disrupted independently.",
-				Type:        []string{"object"},
-			},
-		},
-	}
-}
-
-func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
-	return common.OpenAPIDefinition{
-		Schema: spec.Schema{
-			SchemaProps: spec.SchemaProps{
-				Description: "TopologyConstraint defines a topology constraint for a PodGroup.",
-				Type:        []string{"object"},
-				Properties: map[string]spec.Schema{
-					"key": {
-						SchemaProps: spec.SchemaProps{
-							Description: "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
-							Default:     "",
-							Type:        []string{"string"},
-							Format:      "",
-						},
-					},
-				},
-				Required: []string{"key"},
-			},
-		},
-	}
-}
-
-func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
-	return common.OpenAPIDefinition{
-		Schema: spec.Schema{
-			SchemaProps: spec.SchemaProps{
-				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
+				Description: "PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
 					"type": {
@@ -59020,6 +58970,50 @@ func schema_k8sio_api_scheduling_v1alpha3_TopologyDistributionConstraint(ref com
 		},
 		Dependencies: []string{
 			metav1.LabelSelector{}.OpenAPIModelName()},
+	}
+}
+
+func schema_k8sio_api_scheduling_v1alpha3_SingleCompositeDisruptionMode(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "SingleCompositeDisruptionMode means that individual children of a CompositePodGroup can be disrupted or preempted independently.",
+				Type:        []string{"object"},
+			},
+		},
+	}
+}
+
+func schema_k8sio_api_scheduling_v1alpha3_SingleDisruptionMode(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "SingleDisruptionMode specifies that children can be disrupted independently.",
+				Type:        []string{"object"},
+			},
+		},
+	}
+}
+
+func schema_k8sio_api_scheduling_v1alpha3_TopologyConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "TopologyConstraint defines a topology constraint for a PodGroup.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"key": {
+						SchemaProps: spec.SchemaProps{
+							Description: "key specifies the key of the node label representing the topology domain. All pods within the PodGroup must be colocated within the same domain instance. Different PodGroups can land on different domain instances even if they derive from the same PodGroupTemplate. Nodes where this label is missing or has an empty value do not belong to any domain instance, so pods within the PodGroup cannot be scheduled onto them. Examples: \"topology.kubernetes.io/rack\"",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+				},
+				Required: []string{"key"},
+			},
+		},
 	}
 }
 
@@ -59478,22 +59472,19 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 							},
 						},
 					},
-					"distribution": {
+					"topologySpread": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-map-keys": []interface{}{
-									"type",
-								},
-								"x-kubernetes-list-type": "map",
+								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1beta1.PodGroupTopologySpreadConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -59503,7 +59494,7 @@ func schema_k8sio_api_scheduling_v1beta1_CompositePodGroupSchedulingConstraints(
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.PodGroupTopologySpreadConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -60014,22 +60005,19 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 							},
 						},
 					},
-					"distribution": {
+					"topologySpread": {
 						VendorExtensible: spec.VendorExtensible{
 							Extensions: spec.Extensions{
-								"x-kubernetes-list-map-keys": []interface{}{
-									"type",
-								},
-								"x-kubernetes-list-type": "map",
+								"x-kubernetes-list-type": "atomic",
 							},
 						},
 						SchemaProps: spec.SchemaProps{
-							Description: "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+							Description: "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 							Type:        []string{"array"},
 							Items: &spec.SchemaOrArray{
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
-										Ref: ref(schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()),
+										Ref: ref(schedulingv1beta1.PodGroupTopologySpreadConstraint{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -60039,7 +60027,7 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupSchedulingConstraints(ref commo
 			},
 		},
 		Dependencies: []string{
-			schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyDistributionConstraint{}.OpenAPIModelName()},
+			schedulingv1beta1.PodGroupTopologySpreadConstraint{}.OpenAPIModelName(), schedulingv1beta1.TopologyConstraint{}.OpenAPIModelName()},
 	}
 }
 
@@ -60325,6 +60313,59 @@ func schema_k8sio_api_scheduling_v1beta1_PodGroupTemplate(ref common.ReferenceCa
 	}
 }
 
+func schema_k8sio_api_scheduling_v1beta1_PodGroupTopologySpreadConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"type": {
+						SchemaProps: spec.SchemaProps{
+							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+							Enum:        []interface{}{"ChildGroups", "PeerGroups", "Pods"},
+						},
+					},
+					"key": {
+						SchemaProps: spec.SchemaProps{
+							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"maxGroupsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
+							Type:        []string{"integer"},
+							Format:      "int32",
+						},
+					},
+					"maxPodsPerDomain": {
+						SchemaProps: spec.SchemaProps{
+							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
+							Type:        []string{"integer"},
+							Format:      "int32",
+						},
+					},
+					"groupSelector": {
+						SchemaProps: spec.SchemaProps{
+							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
+							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
+						},
+					},
+				},
+				Required: []string{"type", "key"},
+			},
+		},
+		Dependencies: []string{
+			metav1.LabelSelector{}.OpenAPIModelName()},
+	}
+}
+
 func schema_k8sio_api_scheduling_v1beta1_PriorityClass(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
@@ -60482,59 +60523,6 @@ func schema_k8sio_api_scheduling_v1beta1_TopologyConstraint(ref common.Reference
 				Required: []string{"key"},
 			},
 		},
-	}
-}
-
-func schema_k8sio_api_scheduling_v1beta1_TopologyDistributionConstraint(ref common.ReferenceCallback) common.OpenAPIDefinition {
-	return common.OpenAPIDefinition{
-		Schema: spec.Schema{
-			SchemaProps: spec.SchemaProps{
-				Description: "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
-				Type:        []string{"object"},
-				Properties: map[string]spec.Schema{
-					"type": {
-						SchemaProps: spec.SchemaProps{
-							Description: "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.\n\n\nPossible enum values:\n - `\"ChildGroups\"` counts the direct children of a CompositePodGroup.\n - `\"PeerGroups\"` counts the group and the groups its selector selects.\n - `\"Pods\"` counts the pods of a PodGroup.",
-							Default:     "",
-							Type:        []string{"string"},
-							Format:      "",
-							Enum:        []interface{}{"ChildGroups", "PeerGroups", "Pods"},
-						},
-					},
-					"key": {
-						SchemaProps: spec.SchemaProps{
-							Description: "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
-							Default:     "",
-							Type:        []string{"string"},
-							Format:      "",
-						},
-					},
-					"maxGroupsPerDomain": {
-						SchemaProps: spec.SchemaProps{
-							Description: "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
-							Type:        []string{"integer"},
-							Format:      "int32",
-						},
-					},
-					"maxPodsPerDomain": {
-						SchemaProps: spec.SchemaProps{
-							Description: "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
-							Type:        []string{"integer"},
-							Format:      "int32",
-						},
-					},
-					"groupSelector": {
-						SchemaProps: spec.SchemaProps{
-							Description: "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
-							Ref:         ref(metav1.LabelSelector{}.OpenAPIModelName()),
-						},
-					},
-				},
-				Required: []string{"type", "key"},
-			},
-		},
-		Dependencies: []string{
-			metav1.LabelSelector{}.OpenAPIModelName()},
 	}
 }
 

@@ -201,7 +201,7 @@ func TestCache_DetachedChildren(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    tt.gateOn,
+				features.PodGroupTopologySpread:          tt.gateOn,
 			})
 			logger, ctx := ktesting.NewTestContext(t)
 			cache := newCache(ctx, time.Second, nil, true, true)
@@ -286,7 +286,7 @@ func TestCache_UnobservedPodGroups(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    tt.gateOn,
+				features.PodGroupTopologySpread:          tt.gateOn,
 			})
 			logger, ctx := ktesting.NewTestContext(t)
 			cache := newCache(ctx, time.Second, nil, true, true)
@@ -315,7 +315,7 @@ func TestCache_PodGroupsWithoutObject(t *testing.T) {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    true,
+		features.PodGroupTopologySpread:          true,
 	})
 	logger, ctx := ktesting.NewTestContext(t)
 	cache := newCache(ctx, time.Second, nil, true, true)

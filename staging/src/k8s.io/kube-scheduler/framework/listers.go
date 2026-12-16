@@ -105,7 +105,7 @@ type PodGroupStateLister interface {
 	// A plugin that limits the children of a parent counts it under every parent of the
 	// namespace: the limit is never exceeded, and a domain can stay closed to a parent the
 	// group was not a child of until the pods are gone or the object is seen again.
-	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
+	// It is always empty unless the PodGroupTopologySpread feature gate is enabled.
 	ListUnobserved(namespace string) []PodGroupState
 	// ListWithoutObject returns the keys of the pod groups in the namespace that have state
 	// and no PodGroup object: groups deleted while their pods run, and unobserved groups.
@@ -267,7 +267,7 @@ type CompositePodGroupState interface {
 	GetChildren() []EntityKey
 	// GetDetachedChildren returns the keys of former child groups whose API object was deleted
 	// while the scheduler still tracks pods for them, for example pods that are terminating.
-	// It is always empty unless the PodGroupTopologyDistribution feature gate is enabled.
+	// It is always empty unless the PodGroupTopologySpread feature gate is enabled.
 	GetDetachedChildren() []EntityKey
 }
 

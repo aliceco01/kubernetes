@@ -1609,7 +1609,7 @@
     lockToDefault: false
     preRelease: Alpha
     version: "1.38"
-- name: PodGroupTopologyDistribution
+- name: PodGroupTopologySpread
   versionedSpecs:
   - default: false
     lockToDefault: false

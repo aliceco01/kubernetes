@@ -15992,19 +15992,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingConstraints
   map:
     fields:
-    - name: distribution
-      type:
-        list:
-          elementType:
-            namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
-          elementRelationship: associative
-          keys:
-          - type
     - name: topology
       type:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1alpha3.TopologyConstraint
+          elementRelationship: atomic
+    - name: topologySpread
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint
           elementRelationship: atomic
 - name: io.k8s.api.scheduling.v1alpha3.CompositePodGroupSchedulingPolicy
   map:
@@ -16173,19 +16171,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingConstraints
   map:
     fields:
-    - name: distribution
-      type:
-        list:
-          elementType:
-            namedType: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
-          elementRelationship: associative
-          keys:
-          - type
     - name: topology
       type:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1alpha3.TopologyConstraint
+          elementRelationship: atomic
+    - name: topologySpread
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint
           elementRelationship: atomic
 - name: io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingPolicy
   map:
@@ -16293,6 +16289,26 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         namedType: io.k8s.api.scheduling.v1alpha3.PodGroupSchedulingPolicy
       default: {}
+- name: io.k8s.api.scheduling.v1alpha3.PodGroupTopologySpreadConstraint
+  map:
+    fields:
+    - name: groupSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: key
+      type:
+        scalar: string
+      default: ""
+    - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: maxPodsPerDomain
+      type:
+        scalar: numeric
+    - name: type
+      type:
+        scalar: string
+      default: ""
 - name: io.k8s.api.scheduling.v1alpha3.SingleCompositeDisruptionMode
   map:
     elementType:
@@ -16321,26 +16337,6 @@ var schemaYAML = typed.YAMLObject(`types:
   map:
     fields:
     - name: key
-      type:
-        scalar: string
-      default: ""
-- name: io.k8s.api.scheduling.v1alpha3.TopologyDistributionConstraint
-  map:
-    fields:
-    - name: groupSelector
-      type:
-        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
-    - name: key
-      type:
-        scalar: string
-      default: ""
-    - name: maxGroupsPerDomain
-      type:
-        scalar: numeric
-    - name: maxPodsPerDomain
-      type:
-        scalar: numeric
-    - name: type
       type:
         scalar: string
       default: ""
@@ -16502,19 +16498,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.CompositePodGroupSchedulingConstraints
   map:
     fields:
-    - name: distribution
-      type:
-        list:
-          elementType:
-            namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
-          elementRelationship: associative
-          keys:
-          - type
     - name: topology
       type:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1beta1.TopologyConstraint
+          elementRelationship: atomic
+    - name: topologySpread
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1beta1.PodGroupTopologySpreadConstraint
           elementRelationship: atomic
 - name: io.k8s.api.scheduling.v1beta1.CompositePodGroupSchedulingPolicy
   map:
@@ -16683,19 +16677,17 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.api.scheduling.v1beta1.PodGroupSchedulingConstraints
   map:
     fields:
-    - name: distribution
-      type:
-        list:
-          elementType:
-            namedType: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
-          elementRelationship: associative
-          keys:
-          - type
     - name: topology
       type:
         list:
           elementType:
             namedType: io.k8s.api.scheduling.v1beta1.TopologyConstraint
+          elementRelationship: atomic
+    - name: topologySpread
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.scheduling.v1beta1.PodGroupTopologySpreadConstraint
           elementRelationship: atomic
 - name: io.k8s.api.scheduling.v1beta1.PodGroupSchedulingPolicy
   map:
@@ -16803,6 +16795,26 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         namedType: io.k8s.api.scheduling.v1beta1.PodGroupSchedulingPolicy
       default: {}
+- name: io.k8s.api.scheduling.v1beta1.PodGroupTopologySpreadConstraint
+  map:
+    fields:
+    - name: groupSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: key
+      type:
+        scalar: string
+      default: ""
+    - name: maxGroupsPerDomain
+      type:
+        scalar: numeric
+    - name: maxPodsPerDomain
+      type:
+        scalar: numeric
+    - name: type
+      type:
+        scalar: string
+      default: ""
 - name: io.k8s.api.scheduling.v1beta1.PriorityClass
   map:
     fields:
@@ -16857,26 +16869,6 @@ var schemaYAML = typed.YAMLObject(`types:
   map:
     fields:
     - name: key
-      type:
-        scalar: string
-      default: ""
-- name: io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint
-  map:
-    fields:
-    - name: groupSelector
-      type:
-        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
-    - name: key
-      type:
-        scalar: string
-      default: ""
-    - name: maxGroupsPerDomain
-      type:
-        scalar: numeric
-    - name: maxPodsPerDomain
-      type:
-        scalar: numeric
-    - name: type
       type:
         scalar: string
       default: ""

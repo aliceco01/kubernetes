@@ -4252,7 +4252,7 @@ func TestNumFeasiblePlacementsToFind(t *testing.T) {
 			wantNumPlacements: 25,
 		},
 		{
-			name:              "default limit ignores scope while PodGroupTopologyDistribution is disabled",
+			name:              "default limit ignores scope while PodGroupTopologySpread is disabled",
 			placementsCount:   251,
 			nodesCount:        2510,
 			scopeNodesCount:   5000,
@@ -5161,7 +5161,7 @@ func childPlacementGates(enabled bool) featuregatetesting.FeatureOverrides {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    enabled,
+		features.PodGroupTopologySpread:          enabled,
 	}
 }
 

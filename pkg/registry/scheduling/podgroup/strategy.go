@@ -178,25 +178,25 @@ func dropDisabledPodGroupFields(podGroup, oldPodGroup *scheduling.PodGroup) {
 
 func dropDisabledPodGroupSpecFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
 	dropDisabledSchedulingConstraintsFields(podGroupSpec, oldPodGroupSpec)
-	dropDisabledPodGroupTopologyDistributionFields(podGroupSpec, oldPodGroupSpec)
+	dropDisabledPodGroupTopologySpreadFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledDRAWorkloadResourceClaimsFields(podGroupSpec, oldPodGroupSpec)
 	dropDisabledParentCompositePodGroupNameField(podGroupSpec, oldPodGroupSpec)
 }
 
-// dropDisabledPodGroupTopologyDistributionFields removes the distribution constraints of the PodGroup when the
-// PodGroupTopologyDistribution feature gate is disabled and the old object did not use them.
-func dropDisabledPodGroupTopologyDistributionFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
-	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologyDistribution) || podGroupTopologyDistributionInUse(oldPodGroupSpec) {
+// dropDisabledPodGroupTopologySpreadFields removes the topology spread constraints of the PodGroup when the
+// PodGroupTopologySpread feature gate is disabled and the old object did not use them.
+func dropDisabledPodGroupTopologySpreadFields(podGroupSpec, oldPodGroupSpec *scheduling.PodGroupSpec) {
+	if utilfeature.DefaultFeatureGate.Enabled(features.PodGroupTopologySpread) || podGroupTopologySpreadInUse(oldPodGroupSpec) {
 		return
 	}
 	if podGroupSpec == nil || podGroupSpec.SchedulingConstraints == nil {
 		return
 	}
-	podGroupSpec.SchedulingConstraints.Distribution = nil
+	podGroupSpec.SchedulingConstraints.TopologySpread = nil
 }
 
-func podGroupTopologyDistributionInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
-	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.Distribution) > 0
+func podGroupTopologySpreadInUse(podGroupSpec *scheduling.PodGroupSpec) bool {
+	return podGroupSpec != nil && podGroupSpec.SchedulingConstraints != nil && len(podGroupSpec.SchedulingConstraints.TopologySpread) > 0
 }
 
 func dropDisabledPodGroupStatusFields(newPodGroup, oldPodGroup *scheduling.PodGroup) {

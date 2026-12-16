@@ -29,45 +29,45 @@ import (
 // which these tests do not run. They are covered in test/declarative_validation/scheduling.
 func TestValidateTopologyPodsAndPeers(t *testing.T) {
 	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}}
-	podLimit := func(maxPods int32) scheduling.TopologyDistributionConstraint {
-		return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To(maxPods)}
+	podLimit := func(maxPods int32) scheduling.PodGroupTopologySpreadConstraint {
+		return scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To(maxPods)}
 	}
-	peerLimit := func(maxGroups int32, s *metav1.LabelSelector) scheduling.TopologyDistributionConstraint {
-		return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To(maxGroups), GroupSelector: s}
+	peerLimit := func(maxGroups int32, s *metav1.LabelSelector) scheduling.PodGroupTopologySpreadConstraint {
+		return scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To(maxGroups), GroupSelector: s}
 	}
-	path := field.NewPath("spec", "schedulingConstraints", "distribution")
+	path := field.NewPath("spec", "schedulingConstraints", "topologySpread")
 	typePath := func(i int) *field.Path { return path.Index(i).Child("type") }
 
 	tests := map[string]struct {
-		topology     []scheduling.TopologyConstraint
-		distribution []scheduling.TopologyDistributionConstraint
+		topology       []scheduling.TopologyConstraint
+		topologySpread []scheduling.PodGroupTopologySpreadConstraint
 		// wantPodGroup and wantComposite are the errors for the same constraints on each kind.
 		wantPodGroup  field.ErrorList
 		wantComposite field.ErrorList
 	}{
 		"pod limit": {
-			distribution:  []scheduling.TopologyDistributionConstraint{podLimit(1)},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{podLimit(1)},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"topology and pod limit": {
-			topology:      []scheduling.TopologyConstraint{{Key: "zone"}},
-			distribution:  []scheduling.TopologyDistributionConstraint{podLimit(1)},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{podLimit(1)},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"Pods without maxPodsPerDomain": {
-			distribution:  []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionPods, Key: "rack"}},
-			wantPodGroup:  field.ErrorList{field.Required(path.Index(0).Child("maxPodsPerDomain"), "")},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack"}},
+			wantPodGroup:   field.ErrorList{field.Required(path.Index(0).Child("maxPodsPerDomain"), "")},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"Pods with maxGroupsPerDomain": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1),
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1),
 			}},
 			wantPodGroup:  field.ErrorList{field.Forbidden(path.Index(0).Child("maxGroupsPerDomain"), "")},
 			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"Pods with only maxGroupsPerDomain": {
-			distribution: []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}},
 			wantPodGroup: field.ErrorList{
 				field.Forbidden(path.Index(0).Child("maxGroupsPerDomain"), ""),
 				field.Required(path.Index(0).Child("maxPodsPerDomain"), ""),
@@ -75,45 +75,45 @@ func TestValidateTopologyPodsAndPeers(t *testing.T) {
 			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"Pods with groupSelector": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: selector,
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: selector,
 			}},
 			wantPodGroup:  field.ErrorList{field.Forbidden(path.Index(0).Child("groupSelector"), "")},
 			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"Pods with an empty groupSelector": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
 			}},
 			wantPodGroup:  field.ErrorList{field.Forbidden(path.Index(0).Child("groupSelector"), "")},
 			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"peer limit": {
-			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(1, selector)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, selector)},
 		},
 		// An empty selector selects every group in the namespace.
 		"peer limit with an empty groupSelector": {
-			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(1, &metav1.LabelSelector{})},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, &metav1.LabelSelector{})},
 		},
 		"PeerGroups without groupSelector": {
-			distribution:  []scheduling.TopologyDistributionConstraint{peerLimit(1, nil)},
-			wantPodGroup:  field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
-			wantComposite: field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, nil)},
+			wantPodGroup:   field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
+			wantComposite:  field.ErrorList{field.Required(path.Index(0).Child("groupSelector"), "")},
 		},
 		"PeerGroups without maxGroupsPerDomain": {
-			distribution:  []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", GroupSelector: selector}},
-			wantPodGroup:  field.ErrorList{field.Required(path.Index(0).Child("maxGroupsPerDomain"), "")},
-			wantComposite: field.ErrorList{field.Required(path.Index(0).Child("maxGroupsPerDomain"), "")},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{Type: scheduling.PodGroupTopologySpreadPeerGroups, Key: "rack", GroupSelector: selector}},
+			wantPodGroup:   field.ErrorList{field.Required(path.Index(0).Child("maxGroupsPerDomain"), "")},
+			wantComposite:  field.ErrorList{field.Required(path.Index(0).Child("maxGroupsPerDomain"), "")},
 		},
 		"PeerGroups with maxPodsPerDomain": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: selector,
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1), GroupSelector: selector,
 			}},
 			wantPodGroup:  field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
 			wantComposite: field.ErrorList{field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), "")},
 		},
 		"PeerGroups with only maxPodsPerDomain": {
-			distribution: []scheduling.TopologyDistributionConstraint{{Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{Type: scheduling.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}},
 			wantPodGroup: field.ErrorList{
 				field.Required(path.Index(0).Child("maxGroupsPerDomain"), ""),
 				field.Forbidden(path.Index(0).Child("maxPodsPerDomain"), ""),
@@ -126,56 +126,56 @@ func TestValidateTopologyPodsAndPeers(t *testing.T) {
 			},
 		},
 		"topology and peer limit": {
-			topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
-			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(2, selector)},
+			topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(2, selector)},
 		},
 		// The topology constraint puts all pods of the group in one rack.
 		"topology and pod limit on the same key": {
-			topology:      []scheduling.TopologyConstraint{{Key: "rack"}},
-			distribution:  []scheduling.TopologyDistributionConstraint{podLimit(1)},
-			wantPodGroup:  field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topology:       []scheduling.TopologyConstraint{{Key: "rack"}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{podLimit(1)},
+			wantPodGroup:   field.ErrorList{field.Invalid(path.Index(0).Child("key"), nil, "")},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		// A peer limit counts other groups, so it does not conflict with co-location of the group on the same key.
 		"topology and peer limit on the same key": {
-			topology:     []scheduling.TopologyConstraint{{Key: "rack"}},
-			distribution: []scheduling.TopologyDistributionConstraint{peerLimit(1, selector)},
+			topology:       []scheduling.TopologyConstraint{{Key: "rack"}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, selector)},
 		},
 		"topology with pod limit and peer limit on the same key": {
-			topology:      []scheduling.TopologyConstraint{{Key: "rack"}},
-			distribution:  []scheduling.TopologyDistributionConstraint{peerLimit(1, selector), podLimit(1)},
-			wantPodGroup:  field.ErrorList{field.Invalid(path.Index(1).Child("key"), nil, "")},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(1), nil, nil)},
+			topology:       []scheduling.TopologyConstraint{{Key: "rack"}},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, selector), podLimit(1)},
+			wantPodGroup:   field.ErrorList{field.Invalid(path.Index(1).Child("key"), nil, "")},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(1), nil, nil)},
 		},
 		"peer limit with an invalid groupSelector": {
-			distribution:  []scheduling.TopologyDistributionConstraint{peerLimit(1, &metav1.LabelSelector{MatchLabels: map[string]string{"not a key": "x"}})},
-			wantPodGroup:  field.ErrorList{field.Invalid(path.Index(0).Child("groupSelector", "matchLabels"), nil, "")},
-			wantComposite: field.ErrorList{field.Invalid(path.Index(0).Child("groupSelector", "matchLabels"), nil, "")},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{peerLimit(1, &metav1.LabelSelector{MatchLabels: map[string]string{"not a key": "x"}})},
+			wantPodGroup:   field.ErrorList{field.Invalid(path.Index(0).Child("groupSelector", "matchLabels"), nil, "")},
+			wantComposite:  field.ErrorList{field.Invalid(path.Index(0).Child("groupSelector", "matchLabels"), nil, "")},
 		},
 		"pod limit and peer limit": {
-			distribution:  []scheduling.TopologyDistributionConstraint{podLimit(1), peerLimit(1, selector)},
-			wantComposite: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{podLimit(1), peerLimit(1, selector)},
+			wantComposite:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		// A PodGroup has no children.
 		"child limit": {
-			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1)},
-			wantPodGroup: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{childLimit("rack", 1)},
+			wantPodGroup:   field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		"child limit and peer limit": {
-			distribution: []scheduling.TopologyDistributionConstraint{childLimit("rack", 1), peerLimit(1, selector)},
-			wantPodGroup: field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{childLimit("rack", 1), peerLimit(1, selector)},
+			wantPodGroup:   field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 		},
 		// The selector does not turn a child limit into a peer limit, empty or not.
 		"ChildGroups with groupSelector": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: selector,
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: selector,
 			}},
 			wantPodGroup:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 			wantComposite: field.ErrorList{field.Forbidden(path.Index(0).Child("groupSelector"), "")},
 		},
 		"ChildGroups with an empty groupSelector": {
-			distribution: []scheduling.TopologyDistributionConstraint{{
-				Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
+			topologySpread: []scheduling.PodGroupTopologySpreadConstraint{{
+				Type: scheduling.PodGroupTopologySpreadChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{},
 			}},
 			wantPodGroup:  field.ErrorList{field.NotSupported[string](typePath(0), nil, nil)},
 			wantComposite: field.ErrorList{field.Forbidden(path.Index(0).Child("groupSelector"), "")},
@@ -184,32 +184,32 @@ func TestValidateTopologyPodsAndPeers(t *testing.T) {
 	for name, tc := range tests {
 		t.Run("PodGroup/"+name, func(t *testing.T) {
 			pg := mkPodGroup(func(pg *scheduling.PodGroup) {
-				pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{Topology: tc.topology, Distribution: tc.distribution}
+				pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{Topology: tc.topology, TopologySpread: tc.topologySpread}
 			})
 			matchErrors(t, ValidatePodGroup(pg), tc.wantPodGroup)
 		})
 		t.Run("CompositePodGroup/"+name, func(t *testing.T) {
 			cpg := mkCompositePodGroup(func(cpg *scheduling.CompositePodGroup) {
-				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology, Distribution: tc.distribution}
+				cpg.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{Topology: tc.topology, TopologySpread: tc.topologySpread}
 			})
 			matchErrors(t, ValidateCompositePodGroup(cpg), tc.wantComposite)
 		})
 	}
 }
 
-func TestValidatePodGroupUpdateDistribution(t *testing.T) {
+func TestValidatePodGroupUpdateTopologySpread(t *testing.T) {
 	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}}
-	podLimit := func(key string) scheduling.TopologyDistributionConstraint {
-		return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: key, MaxPodsPerDomain: ptr.To[int32](1)}
+	podLimit := func(key string) scheduling.PodGroupTopologySpreadConstraint {
+		return scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPods, Key: key, MaxPodsPerDomain: ptr.To[int32](1)}
 	}
-	peerLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: selector}
-	bothLimits := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}
-	// with returns a PodGroup with a topology constraint on "zone" and the given distribution.
-	with := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroup {
+	peerLimit := scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: selector}
+	bothLimits := scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), MaxPodsPerDomain: ptr.To[int32](1)}
+	// with returns a PodGroup with a topology constraint on "zone" and the given topologySpread.
+	with := func(topologySpread ...scheduling.PodGroupTopologySpreadConstraint) *scheduling.PodGroup {
 		return mkPodGroup(func(pg *scheduling.PodGroup) {
 			pg.Spec.SchedulingConstraints = &scheduling.PodGroupSchedulingConstraints{
-				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
-				Distribution: distribution,
+				Topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+				TopologySpread: topologySpread,
 			}
 		})
 	}
@@ -217,7 +217,7 @@ func TestValidatePodGroupUpdateDistribution(t *testing.T) {
 		pg.Labels = map[string]string{"foo": "bar"}
 		return pg
 	}
-	path := field.NewPath("spec", "schedulingConstraints", "distribution")
+	path := field.NewPath("spec", "schedulingConstraints", "topologySpread")
 
 	tests := map[string]struct {
 		old    *scheduling.PodGroup

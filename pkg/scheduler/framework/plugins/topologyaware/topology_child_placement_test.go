@@ -43,9 +43,9 @@ import (
 
 const testNamespace = "default"
 
-func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.TopologyDistributionConstraint {
-	return schedulingv1beta1.TopologyDistributionConstraint{
-		Type:               schedulingv1beta1.TopologyDistributionChildGroups,
+func childrenConstraint(key string, maxGroups int32) schedulingv1beta1.PodGroupTopologySpreadConstraint {
+	return schedulingv1beta1.PodGroupTopologySpreadConstraint{
+		Type:               schedulingv1beta1.PodGroupTopologySpreadChildGroups,
 		Key:                key,
 		MaxGroupsPerDomain: ptr.To(maxGroups),
 	}
@@ -55,21 +55,21 @@ func selfConstraint(key string) schedulingv1beta1.TopologyConstraint {
 	return schedulingv1beta1.TopologyConstraint{Key: key}
 }
 
-// splitConstraints sorts constraints into the topology and the distribution list by their type.
-func splitConstraints(constraints []any) ([]schedulingv1beta1.TopologyConstraint, []schedulingv1beta1.TopologyDistributionConstraint) {
+// splitConstraints sorts constraints into the topology and the topologySpread list by their type.
+func splitConstraints(constraints []any) ([]schedulingv1beta1.TopologyConstraint, []schedulingv1beta1.PodGroupTopologySpreadConstraint) {
 	var topology []schedulingv1beta1.TopologyConstraint
-	var distribution []schedulingv1beta1.TopologyDistributionConstraint
+	var topologySpread []schedulingv1beta1.PodGroupTopologySpreadConstraint
 	for _, c := range constraints {
 		switch c := c.(type) {
 		case schedulingv1beta1.TopologyConstraint:
 			topology = append(topology, c)
-		case schedulingv1beta1.TopologyDistributionConstraint:
-			distribution = append(distribution, c)
+		case schedulingv1beta1.PodGroupTopologySpreadConstraint:
+			topologySpread = append(topologySpread, c)
 		default:
 			panic(fmt.Sprintf("unexpected constraint type %T", c))
 		}
 	}
-	return topology, distribution
+	return topology, topologySpread
 }
 
 func compositeWithConstraints(name, parent string, constraints ...any) *schedulingv1beta1.CompositePodGroup {
@@ -79,8 +79,8 @@ func compositeWithConstraints(name, parent string, constraints ...any) *scheduli
 	}
 	cpg := w.Obj()
 	if len(constraints) > 0 {
-		topology, distribution := splitConstraints(constraints)
-		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: topology, Distribution: distribution}
+		topology, topologySpread := splitConstraints(constraints)
+		cpg.Spec.SchedulingConstraints = &schedulingv1beta1.CompositePodGroupSchedulingConstraints{Topology: topology, TopologySpread: topologySpread}
 	}
 	return cpg
 }
@@ -88,8 +88,8 @@ func compositeWithConstraints(name, parent string, constraints ...any) *scheduli
 func childPodGroup(name, parent string, constraints ...any) *schedulingv1beta1.PodGroup {
 	pg := st.MakePodGroup().Name(name).Namespace(testNamespace).ParentCompositePodGroup(parent).Obj()
 	if len(constraints) > 0 {
-		topology, distribution := splitConstraints(constraints)
-		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, Distribution: distribution}
+		topology, topologySpread := splitConstraints(constraints)
+		pg.Spec.SchedulingConstraints = &schedulingv1beta1.PodGroupSchedulingConstraints{Topology: topology, TopologySpread: topologySpread}
 	}
 	return pg
 }
@@ -253,7 +253,7 @@ func TestGeneratePlacementsChildLimit(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    !tt.disableGate,
+				features.PodGroupTopologySpread:          !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 
@@ -335,13 +335,13 @@ const initialChildTestPlacement = "parent-placement"
 
 func TestEventsToRegister(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		t.Run(fmt.Sprintf("PodGroupTopologyDistribution=%v", enabled), func(t *testing.T) {
+		t.Run(fmt.Sprintf("PodGroupTopologySpread=%v", enabled), func(t *testing.T) {
 			_, tCtx := ktesting.NewTestContext(t)
 			fh, err := runtime.NewFramework(tCtx, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			pl, err := New(tCtx, nil, fh, feature.Features{EnablePodGroupTopologyDistribution: enabled})
+			pl, err := New(tCtx, nil, fh, feature.Features{EnablePodGroupTopologySpread: enabled})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -389,7 +389,7 @@ func TestIsSchedulableAfterAssignedPodDeleted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logger, _ := ktesting.NewTestContext(t)
-			pl := &TopologyPlacement{enablePodGroupTopologyDistribution: true}
+			pl := &TopologyPlacement{enablePodGroupTopologySpread: true}
 			got, err := pl.isSchedulableAfterAssignedPodDeleted(logger, pending, tt.deleted, nil)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("unexpected error: %v", err)
@@ -446,7 +446,7 @@ func TestIsSchedulableAfterGroupChanged(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(kind+"/"+tt.name, func(t *testing.T) {
 				logger, _ := ktesting.NewTestContext(t)
-				pl := &TopologyPlacement{enablePodGroupTopologyDistribution: true}
+				pl := &TopologyPlacement{enablePodGroupTopologySpread: true}
 				// The scheduler passes an untyped nil as the new object of a delete event.
 				var newObj interface{}
 				if tt.newLabels != nil {

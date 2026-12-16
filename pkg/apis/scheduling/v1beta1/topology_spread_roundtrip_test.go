@@ -34,28 +34,28 @@ import (
 
 // A peer limit with an empty groupSelector selects every group in the namespace, and without
 // one it is invalid. The empty selector has to survive every encoding and both versions.
-func TestDistributionRoundTrip(t *testing.T) {
-	distribution := []v1beta1.TopologyDistributionConstraint{
-		{Type: v1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{}},
-		{Type: v1beta1.TopologyDistributionChildGroups, Key: "block", MaxGroupsPerDomain: ptr.To[int32](2)},
-		{Type: v1beta1.TopologyDistributionPods, Key: "zone", MaxPodsPerDomain: ptr.To[int32](3)},
+func TestTopologySpreadRoundTrip(t *testing.T) {
+	topologySpread := []v1beta1.PodGroupTopologySpreadConstraint{
+		{Type: v1beta1.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1), GroupSelector: &metav1.LabelSelector{}},
+		{Type: v1beta1.PodGroupTopologySpreadChildGroups, Key: "block", MaxGroupsPerDomain: ptr.To[int32](2)},
+		{Type: v1beta1.PodGroupTopologySpreadPods, Key: "zone", MaxPodsPerDomain: ptr.To[int32](3)},
 	}
 	objects := map[string]runtime.Object{
 		"PodGroup": &v1beta1.PodGroup{
 			ObjectMeta: metav1.ObjectMeta{Name: "pg", Namespace: "ns"},
-			Spec:       v1beta1.PodGroupSpec{SchedulingConstraints: &v1beta1.PodGroupSchedulingConstraints{Distribution: distribution}},
+			Spec:       v1beta1.PodGroupSpec{SchedulingConstraints: &v1beta1.PodGroupSchedulingConstraints{TopologySpread: topologySpread}},
 		},
 		"CompositePodGroup": &v1beta1.CompositePodGroup{
 			ObjectMeta: metav1.ObjectMeta{Name: "cpg", Namespace: "ns"},
-			Spec:       v1beta1.CompositePodGroupSpec{SchedulingConstraints: &v1beta1.CompositePodGroupSchedulingConstraints{Distribution: distribution}},
+			Spec:       v1beta1.CompositePodGroupSpec{SchedulingConstraints: &v1beta1.CompositePodGroupSchedulingConstraints{TopologySpread: topologySpread}},
 		},
 	}
-	constraintsOf := func(obj runtime.Object) []v1beta1.TopologyDistributionConstraint {
+	constraintsOf := func(obj runtime.Object) []v1beta1.PodGroupTopologySpreadConstraint {
 		switch o := obj.(type) {
 		case *v1beta1.PodGroup:
-			return o.Spec.SchedulingConstraints.Distribution
+			return o.Spec.SchedulingConstraints.TopologySpread
 		case *v1beta1.CompositePodGroup:
-			return o.Spec.SchedulingConstraints.Distribution
+			return o.Spec.SchedulingConstraints.TopologySpread
 		}
 		t.Fatalf("unexpected type %T", obj)
 		return nil
@@ -93,8 +93,8 @@ func TestDistributionRoundTrip(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if diff := cmp.Diff(distribution, constraintsOf(got)); diff != "" {
-						t.Errorf("unexpected distribution after round trip (-want,+got):\n%s", diff)
+					if diff := cmp.Diff(topologySpread, constraintsOf(got)); diff != "" {
+						t.Errorf("unexpected topologySpread after round trip (-want,+got):\n%s", diff)
 					}
 					if constraintsOf(got)[0].GroupSelector == nil {
 						t.Error("the empty groupSelector was dropped")
@@ -108,25 +108,25 @@ func TestDistributionRoundTrip(t *testing.T) {
 // The protobuf field numbers of key, maxGroupsPerDomain, maxPodsPerDomain and groupSelector
 // are the ones they had before the type field was added, so bytes written without a type
 // still decode into the same fields.
-func TestDistributionConstraintProtobufFieldNumbers(t *testing.T) {
+func TestTopologySpreadConstraintProtobufFieldNumbers(t *testing.T) {
 	data := []byte{
 		0x0a, 0x04, 'r', 'a', 'c', 'k', // field 1, key
 		0x10, 0x02, // field 2, maxGroupsPerDomain
 		0x18, 0x03, // field 3, maxPodsPerDomain
 		0x22, 0x00, // field 4, groupSelector, empty
 	}
-	var got v1beta1.TopologyDistributionConstraint
+	var got v1beta1.PodGroupTopologySpreadConstraint
 	if err := got.Unmarshal(data); err != nil {
 		t.Fatal(err)
 	}
-	want := v1beta1.TopologyDistributionConstraint{
+	want := v1beta1.PodGroupTopologySpreadConstraint{
 		Key: "rack", MaxGroupsPerDomain: ptr.To[int32](2), MaxPodsPerDomain: ptr.To[int32](3), GroupSelector: &metav1.LabelSelector{},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("unexpected constraint (-want,+got):\n%s", diff)
 	}
 
-	want.Type = v1beta1.TopologyDistributionPeerGroups
+	want.Type = v1beta1.PodGroupTopologySpreadPeerGroups
 	withType, err := want.Marshal()
 	if err != nil {
 		t.Fatal(err)

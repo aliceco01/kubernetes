@@ -64,13 +64,13 @@ func (s *podDomainLimitState) inGroup(pod *v1.Pod) bool {
 }
 
 // podsConstraint returns the pod limit of the pod group, if any.
-func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyDistributionConstraint {
+func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.PodGroupTopologySpreadConstraint {
 	if pg.Spec.SchedulingConstraints == nil {
 		return nil
 	}
-	for i := range pg.Spec.SchedulingConstraints.Distribution {
-		c := &pg.Spec.SchedulingConstraints.Distribution[i]
-		if c.Type == schedulingv1beta1.TopologyDistributionPods && c.MaxPodsPerDomain != nil {
+	for i := range pg.Spec.SchedulingConstraints.TopologySpread {
+		c := &pg.Spec.SchedulingConstraints.TopologySpread[i]
+		if c.Type == schedulingv1beta1.PodGroupTopologySpreadPods && c.MaxPodsPerDomain != nil {
 			return c
 		}
 	}
@@ -81,7 +81,7 @@ func podsConstraint(pg *schedulingv1beta1.PodGroup) *schedulingv1beta1.TopologyD
 // depends on where the other pods of its group are, so a result computed for one pod is not
 // reused for the next.
 func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
-	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
+	if !pl.enablePodGroupTopologySpread || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, nil
 	}
 	pg, err := pl.handle.PodGroupManager().PodGroups().Get(pod.Namespace, *pod.Spec.SchedulingGroup.PodGroupName)
@@ -97,9 +97,9 @@ func (pl *TopologyPlacement) SignPod(_ context.Context, pod *v1.Pod) ([]fwk.Sign
 
 // PreFilter counts the scheduled and assumed pods of the pod's group in each domain
 // when the group has a pod limit. It rejects the pod when the group, or a group above it,
-// has a distribution constraint this scheduler cannot enforce.
+// has a topology spread constraint this scheduler cannot enforce.
 func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, pod *v1.Pod, _ []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
-	if !pl.enablePodGroupTopologyDistribution || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
+	if !pl.enablePodGroupTopologySpread || pod.Spec.SchedulingGroup == nil || pod.Spec.SchedulingGroup.PodGroupName == nil {
 		return nil, fwk.NewStatus(fwk.Skip)
 	}
 	lister := pl.handle.SnapshotSharedLister()
@@ -111,7 +111,7 @@ func (pl *TopologyPlacement) PreFilter(_ context.Context, state fwk.CycleState, 
 	}
 	// A pod is also rejected here, because not every pod of a group is scheduled
 	// through a placement.
-	if status := unenforceableDistribution(lister, pod.Namespace, pg, nil); status != nil {
+	if status := unenforceableTopologySpread(lister, pod.Namespace, pg, nil); status != nil {
 		return nil, status
 	}
 	constraint := podsConstraint(pg)

@@ -117,7 +117,7 @@ func setLimitTestGates(t *testing.T, gateEnabled bool) {
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
 		features.CompositePodGroup:               true,
-		features.PodGroupTopologyDistribution:    gateEnabled,
+		features.PodGroupTopologySpread:          gateEnabled,
 	})
 	// The scheduling queue and preemption record metrics.
 	metrics.Register()

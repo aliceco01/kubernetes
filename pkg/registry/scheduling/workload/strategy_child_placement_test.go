@@ -28,17 +28,17 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func TestDropDisabledPodGroupTopologyDistributionTemplateFields(t *testing.T) {
-	childLimit := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+func TestDropDisabledPodGroupTopologySpreadTemplateFields(t *testing.T) {
+	childLimit := scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadChildGroups, Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
 	// The workload has a root template and a nested one, both with a topology constraint
-	// and the given distribution constraints.
-	workloadWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.Workload {
+	// and the given topology spread constraints.
+	workloadWith := func(topologySpread ...scheduling.PodGroupTopologySpreadConstraint) *scheduling.Workload {
 		template := func(name string) scheduling.CompositePodGroupTemplate {
 			return scheduling.CompositePodGroupTemplate{
 				Name: name,
 				SchedulingConstraints: &scheduling.CompositePodGroupSchedulingConstraints{
-					Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
-					Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
+					Topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+					TopologySpread: append([]scheduling.PodGroupTopologySpreadConstraint(nil), topologySpread...),
 				},
 			}
 		}
@@ -58,7 +58,7 @@ func TestDropDisabledPodGroupTopologyDistributionTemplateFields(t *testing.T) {
 			obj:      workloadWith(childLimit),
 			expected: workloadWith(childLimit),
 		},
-		"gate off: distribution dropped on create at every level, topology kept": {
+		"gate off: topologySpread dropped on create at every level, topology kept": {
 			obj:      workloadWith(childLimit),
 			expected: workloadWith(),
 		},
@@ -79,7 +79,7 @@ func TestDropDisabledPodGroupTopologyDistributionTemplateFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.CompositePodGroup:               true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.PodGroupTopologyDistribution:    tc.gate,
+				features.PodGroupTopologySpread:          tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			dropDisabledWorkloadFields(obj, tc.old)

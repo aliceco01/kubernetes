@@ -100,9 +100,9 @@ func (CompositePodGroupList) SwaggerDoc() map[string]string {
 }
 
 var map_CompositePodGroupSchedulingConstraints = map[string]string{
-	"":             "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
-	"topology":     "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
-	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+	"":               "CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.",
+	"topology":       "topology defines the topology constraints for the composite pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+	"topologySpread": "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A CompositePodGroup accepts the types ChildGroups and PeerGroups. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 }
 
 func (CompositePodGroupSchedulingConstraints) SwaggerDoc() map[string]string {
@@ -223,9 +223,9 @@ func (PodGroupResourceClaimStatus) SwaggerDoc() map[string]string {
 }
 
 var map_PodGroupSchedulingConstraints = map[string]string{
-	"":             "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
-	"topology":     "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
-	"distribution": "distribution limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologyDistribution feature gate is enabled.",
+	"":               "PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.",
+	"topology":       "topology defines the topology constraints for the pod group. Currently only a single topology constraint can be specified. This may change in the future.",
+	"topologySpread": "topologySpread limits how many groups or pods are placed in the same topology domain. At most one constraint of each type can be specified. A PodGroup accepts the types PeerGroups and Pods. This field is only available when the PodGroupTopologySpread feature gate is enabled.",
 }
 
 func (PodGroupSchedulingConstraints) SwaggerDoc() map[string]string {
@@ -285,6 +285,19 @@ func (PodGroupTemplate) SwaggerDoc() map[string]string {
 	return map_PodGroupTemplate
 }
 
+var map_PodGroupTopologySpreadConstraint = map[string]string{
+	"":                   "PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
+	"type":               "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.",
+	"key":                "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
+	"maxGroupsPerDomain": "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
+	"maxPodsPerDomain":   "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
+	"groupSelector":      "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
+}
+
+func (PodGroupTopologySpreadConstraint) SwaggerDoc() map[string]string {
+	return map_PodGroupTopologySpreadConstraint
+}
+
 var map_SingleCompositeDisruptionMode = map[string]string{
 	"": "SingleCompositeDisruptionMode means that individual children of a CompositePodGroup can be disrupted or preempted independently.",
 }
@@ -308,19 +321,6 @@ var map_TopologyConstraint = map[string]string{
 
 func (TopologyConstraint) SwaggerDoc() map[string]string {
 	return map_TopologyConstraint
-}
-
-var map_TopologyDistributionConstraint = map[string]string{
-	"":                   "TopologyDistributionConstraint limits how many groups or pods are placed in the same domain of a node label. The type field selects what is counted and which of the other fields must be set.",
-	"type":               "type selects what the constraint counts in a domain of key: the direct children of this CompositePodGroup (ChildGroups), this group and the groups selected by groupSelector (PeerGroups), or the pods of this PodGroup (Pods). ChildGroups is only valid on a CompositePodGroup and Pods only on a PodGroup. kube-scheduler does not schedule a group while it, or a CompositePodGroup above it, has a constraint of a type that kube-scheduler does not know.",
-	"key":                "key specifies the key of the node label representing the topology domain. Nodes where this label is missing or has an empty value do not belong to any domain, so the pods the constraint applies to cannot be scheduled onto them.",
-	"maxGroupsPerDomain": "maxGroupsPerDomain is the maximum number of groups that may have pods in the same domain of key. With type ChildGroups each child is placed in a single domain of key, and 1 places each child in a domain of its own. A PodGroup that was deleted while kube-scheduler was not running, and still has pods, counts as a child of every CompositePodGroup in its namespace until its pods are gone. With type PeerGroups this group is placed in a single domain of key. Required when type is ChildGroups or PeerGroups, forbidden otherwise.",
-	"maxPodsPerDomain":   "maxPodsPerDomain is the maximum number of pods of this PodGroup that may be placed in the same domain of key. 1 places each pod in a domain of its own. Required when type is Pods, forbidden otherwise.",
-	"groupSelector":      "groupSelector selects the PodGroups and CompositePodGroups in the namespace of this group that count against maxGroupsPerDomain, by their labels. Groups do not need a common parent. The limit also applies to a selected group that is scheduled after this one. An empty selector selects every group in the namespace. Required when type is PeerGroups, forbidden otherwise.",
-}
-
-func (TopologyDistributionConstraint) SwaggerDoc() map[string]string {
-	return map_TopologyDistributionConstraint
 }
 
 var map_TypedLocalObjectReference = map[string]string{

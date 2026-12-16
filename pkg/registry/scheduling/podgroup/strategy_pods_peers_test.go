@@ -30,17 +30,17 @@ import (
 )
 
 func TestPodsAndPeersConstraints(t *testing.T) {
-	rackPods := scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
-	rackPeers := scheduling.TopologyDistributionConstraint{
-		Type: scheduling.TopologyDistributionPeerGroups,
+	rackPods := scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: ptr.To[int32](1)}
+	rackPeers := scheduling.PodGroupTopologySpreadConstraint{
+		Type: scheduling.PodGroupTopologySpreadPeerGroups,
 		Key:  "rack", MaxGroupsPerDomain: ptr.To[int32](1),
 		GroupSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "x"}},
 	}
-	specWith := func(distribution ...scheduling.TopologyDistributionConstraint) *scheduling.PodGroupSpec {
+	specWith := func(topologySpread ...scheduling.PodGroupTopologySpreadConstraint) *scheduling.PodGroupSpec {
 		return &scheduling.PodGroupSpec{
 			SchedulingConstraints: &scheduling.PodGroupSchedulingConstraints{
-				Topology:     []scheduling.TopologyConstraint{{Key: "zone"}},
-				Distribution: append([]scheduling.TopologyDistributionConstraint(nil), distribution...),
+				Topology:       []scheduling.TopologyConstraint{{Key: "zone"}},
+				TopologySpread: append([]scheduling.PodGroupTopologySpreadConstraint(nil), topologySpread...),
 			},
 		}
 	}
@@ -78,9 +78,9 @@ func TestPodsAndPeersConstraints(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    tc.gate,
+				features.PodGroupTopologySpread:          tc.gate,
 			})
-			dropDisabledPodGroupTopologyDistributionFields(tc.obj, tc.old)
+			dropDisabledPodGroupTopologySpreadFields(tc.obj, tc.old)
 			if diff := cmp.Diff(tc.expected, tc.obj); diff != "" {
 				t.Errorf("unexpected spec (-want,+got):\n%s", diff)
 			}

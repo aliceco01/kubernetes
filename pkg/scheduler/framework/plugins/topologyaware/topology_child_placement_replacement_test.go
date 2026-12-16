@@ -267,7 +267,7 @@ func TestGeneratePlacementsDuringReplacement(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    true,
+				features.PodGroupTopologySpread:          true,
 			})
 			logger, tCtx := ktesting.NewTestContext(t)
 

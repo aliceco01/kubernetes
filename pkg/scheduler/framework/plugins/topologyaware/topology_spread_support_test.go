@@ -36,60 +36,60 @@ import (
 )
 
 // unknownTypeConstraint is a constraint of a type that a later release could add.
-func unknownTypeConstraint() schedulingv1beta1.TopologyDistributionConstraint {
-	return schedulingv1beta1.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
+func unknownTypeConstraint() schedulingv1beta1.PodGroupTopologySpreadConstraint {
+	return schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: ptr.To[int32](1)}
 }
 
 func TestUnenforceableConstraint(t *testing.T) {
 	one := ptr.To[int32](1)
 	selector := &metav1.LabelSelector{}
 	tests := map[string]struct {
-		constraint                   schedulingv1beta1.TopologyDistributionConstraint
+		constraint                   schedulingv1beta1.PodGroupTopologySpreadConstraint
 		onPodGroup, onCompositeGroup bool
 	}{
 		"ChildGroups": {
-			constraint:       schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionChildGroups, Key: "rack", MaxGroupsPerDomain: one},
+			constraint:       schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadChildGroups, Key: "rack", MaxGroupsPerDomain: one},
 			onCompositeGroup: true,
 		},
 		"PeerGroups": {
-			constraint:       schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: one, GroupSelector: selector},
+			constraint:       schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: one, GroupSelector: selector},
 			onPodGroup:       true,
 			onCompositeGroup: true,
 		},
 		"Pods": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxPodsPerDomain: one},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPods, Key: "rack", MaxPodsPerDomain: one},
 			onPodGroup: true,
 		},
 		"no type": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
 		},
 		"unknown type": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: "Racks", Key: "rack", MaxGroupsPerDomain: one, MaxPodsPerDomain: one, GroupSelector: selector},
 		},
 		"ChildGroups without maxGroupsPerDomain": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionChildGroups, Key: "rack", MaxPodsPerDomain: one},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadChildGroups, Key: "rack", MaxPodsPerDomain: one},
 		},
 		"PeerGroups without maxGroupsPerDomain": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxPodsPerDomain: one, GroupSelector: selector},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxPodsPerDomain: one, GroupSelector: selector},
 		},
 		"PeerGroups without a selector": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPeerGroups, Key: "rack", MaxGroupsPerDomain: one},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPeerGroups, Key: "rack", MaxGroupsPerDomain: one},
 		},
 		"Pods without maxPodsPerDomain": {
-			constraint: schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack", MaxGroupsPerDomain: one},
+			constraint: schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPods, Key: "rack", MaxGroupsPerDomain: one},
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			distribution := []schedulingv1beta1.TopologyDistributionConstraint{podsConstraintFor("zone", 1), tt.constraint}
-			if got := unenforceableConstraint(distribution[1:], podGroupDistributionTypes) == nil; got != tt.onPodGroup {
+			topologySpread := []schedulingv1beta1.PodGroupTopologySpreadConstraint{podsConstraintFor("zone", 1), tt.constraint}
+			if got := unenforceableConstraint(topologySpread[1:], podGroupTopologySpreadTypes) == nil; got != tt.onPodGroup {
 				t.Errorf("on a PodGroup: expected enforceable=%v, got %v", tt.onPodGroup, got)
 			}
-			if got := unenforceableConstraint(distribution[1:], compositePodGroupDistributionTypes) == nil; got != tt.onCompositeGroup {
+			if got := unenforceableConstraint(topologySpread[1:], compositePodGroupTopologySpreadTypes) == nil; got != tt.onCompositeGroup {
 				t.Errorf("on a CompositePodGroup: expected enforceable=%v, got %v", tt.onCompositeGroup, got)
 			}
 			// A constraint that can be enforced does not hide one after it that cannot.
-			if got := unenforceableConstraint(distribution, podGroupDistributionTypes) == nil; got != tt.onPodGroup {
+			if got := unenforceableConstraint(topologySpread, podGroupTopologySpreadTypes) == nil; got != tt.onPodGroup {
 				t.Errorf("after a Pods constraint: expected enforceable=%v, got %v", tt.onPodGroup, got)
 			}
 		})
@@ -98,9 +98,9 @@ func TestUnenforceableConstraint(t *testing.T) {
 
 // A group is not placed while it, or a group above it, has a constraint the scheduler cannot
 // enforce. Placing it would drop a hard limit without telling anyone.
-func TestUnenforceableDistributionIsNotPlaced(t *testing.T) {
+func TestUnenforceableTopologySpreadIsNotPlaced(t *testing.T) {
 	unknown := unknownTypeConstraint()
-	noLimit := schedulingv1beta1.TopologyDistributionConstraint{Type: schedulingv1beta1.TopologyDistributionPods, Key: "rack"}
+	noLimit := schedulingv1beta1.PodGroupTopologySpreadConstraint{Type: schedulingv1beta1.PodGroupTopologySpreadPods, Key: "rack"}
 	tests := map[string]struct {
 		target             string
 		podGroups          []*schedulingv1beta1.PodGroup
@@ -115,7 +115,7 @@ func TestUnenforceableDistributionIsNotPlaced(t *testing.T) {
 			target:      "a",
 			podGroups:   []*schedulingv1beta1.PodGroup{rootPodGroup("a", "", unknown)},
 			wantCode:    fwk.UnschedulableAndUnresolvable,
-			wantMessage: `distribution constraint of type "Racks" on PodGroup "a" cannot be enforced by this scheduler`,
+			wantMessage: `topology spread constraint of type "Racks" on PodGroup "a" cannot be enforced by this scheduler`,
 		},
 		"unknown type next to a known one": {
 			target:      "a",
@@ -206,7 +206,7 @@ func TestUnenforceableDistributionIsNotPlaced(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.TopologyAwareWorkloadScheduling: true,
 				features.CompositePodGroup:               true,
-				features.PodGroupTopologyDistribution:    !tt.disableGate,
+				features.PodGroupTopologySpread:          !tt.disableGate,
 			})
 			_, tCtx := ktesting.NewTestContext(t)
 			snapshot := peerTestSnapshot(t, tt.podGroups, tt.compositePodGroups, nil, nil)

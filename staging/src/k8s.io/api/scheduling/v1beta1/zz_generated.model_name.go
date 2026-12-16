@@ -142,6 +142,11 @@ func (in PodGroupTemplate) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in PodGroupTopologySpreadConstraint) OpenAPIModelName() string {
+	return "io.k8s.api.scheduling.v1beta1.PodGroupTopologySpreadConstraint"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in PriorityClass) OpenAPIModelName() string {
 	return "io.k8s.api.scheduling.v1beta1.PriorityClass"
 }
@@ -164,11 +169,6 @@ func (in SingleDisruptionMode) OpenAPIModelName() string {
 // OpenAPIModelName returns the OpenAPI model name for this type.
 func (in TopologyConstraint) OpenAPIModelName() string {
 	return "io.k8s.api.scheduling.v1beta1.TopologyConstraint"
-}
-
-// OpenAPIModelName returns the OpenAPI model name for this type.
-func (in TopologyDistributionConstraint) OpenAPIModelName() string {
-	return "io.k8s.api.scheduling.v1beta1.TopologyDistributionConstraint"
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.

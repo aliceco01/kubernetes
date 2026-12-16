@@ -712,16 +712,15 @@ type PodGroupSchedulingConstraints struct {
 	// +listType=atomic
 	Topology []TopologyConstraint
 
-	// Distribution limits how many groups or pods are placed in the same topology domain.
+	// TopologySpread limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each type can be specified. A PodGroup accepts the types
 	// PeerGroups and Pods.
-	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
+	// This field is only available when the PodGroupTopologySpread feature gate is enabled.
 	//
-	// +featureGate=PodGroupTopologyDistribution
+	// +featureGate=PodGroupTopologySpread
 	// +optional
-	// +listType=map
-	// +listMapKey=type
-	Distribution []TopologyDistributionConstraint
+	// +listType=atomic
+	TopologySpread []PodGroupTopologySpreadConstraint
 }
 
 // TopologyConstraint defines a topology constraint for a PodGroup.
@@ -737,10 +736,10 @@ type TopologyConstraint struct {
 	Key string
 }
 
-// TopologyDistributionConstraint limits how many groups or pods are placed in the
+// PodGroupTopologySpreadConstraint limits how many groups or pods are placed in the
 // same domain of a node label. The Type field selects what is counted and which of the
 // other fields must be set.
-type TopologyDistributionConstraint struct {
+type PodGroupTopologySpreadConstraint struct {
 	// Type selects what the constraint counts in a domain of Key: the direct children of
 	// this CompositePodGroup (ChildGroups), this group and the groups selected by
 	// GroupSelector (PeerGroups), or the pods of this PodGroup (Pods).
@@ -749,7 +748,7 @@ type TopologyDistributionConstraint struct {
 	// has a constraint of a type that kube-scheduler does not know.
 	//
 	// +required
-	Type TopologyDistributionType
+	Type PodGroupTopologySpreadType
 
 	// Key specifies the key of the node label representing the topology domain.
 	// Nodes where this label is missing or has an empty value do not belong to any domain,
@@ -788,16 +787,16 @@ type TopologyDistributionConstraint struct {
 	GroupSelector *metav1.LabelSelector
 }
 
-// TopologyDistributionType selects what a TopologyDistributionConstraint counts.
-type TopologyDistributionType string
+// PodGroupTopologySpreadType selects what a PodGroupTopologySpreadConstraint counts.
+type PodGroupTopologySpreadType string
 
 const (
-	// TopologyDistributionChildGroups counts the direct children of a CompositePodGroup.
-	TopologyDistributionChildGroups TopologyDistributionType = "ChildGroups"
-	// TopologyDistributionPeerGroups counts the group and the groups its selector selects.
-	TopologyDistributionPeerGroups TopologyDistributionType = "PeerGroups"
-	// TopologyDistributionPods counts the pods of a PodGroup.
-	TopologyDistributionPods TopologyDistributionType = "Pods"
+	// PodGroupTopologySpreadChildGroups counts the direct children of a CompositePodGroup.
+	PodGroupTopologySpreadChildGroups PodGroupTopologySpreadType = "ChildGroups"
+	// PodGroupTopologySpreadPeerGroups counts the group and the groups its selector selects.
+	PodGroupTopologySpreadPeerGroups PodGroupTopologySpreadType = "PeerGroups"
+	// PodGroupTopologySpreadPods counts the pods of a PodGroup.
+	PodGroupTopologySpreadPods PodGroupTopologySpreadType = "Pods"
 )
 
 // +genclient
@@ -1032,16 +1031,15 @@ type CompositePodGroupSchedulingConstraints struct {
 	// +listType=atomic
 	Topology []TopologyConstraint
 
-	// Distribution limits how many groups or pods are placed in the same topology domain.
+	// TopologySpread limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each type can be specified. A CompositePodGroup accepts the
 	// types ChildGroups and PeerGroups.
-	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
+	// This field is only available when the PodGroupTopologySpread feature gate is enabled.
 	//
-	// +featureGate=PodGroupTopologyDistribution
+	// +featureGate=PodGroupTopologySpread
 	// +optional
-	// +listType=map
-	// +listMapKey=type
-	Distribution []TopologyDistributionConstraint
+	// +listType=atomic
+	TopologySpread []PodGroupTopologySpreadConstraint
 }
 
 // Well-known condition types for CompositePodGroups.

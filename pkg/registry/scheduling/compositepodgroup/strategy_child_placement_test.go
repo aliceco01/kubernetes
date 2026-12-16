@@ -29,20 +29,20 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-func childLimit(key string) scheduling.TopologyDistributionConstraint {
-	return scheduling.TopologyDistributionConstraint{Type: scheduling.TopologyDistributionChildGroups, Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
+func childLimit(key string) scheduling.PodGroupTopologySpreadConstraint {
+	return scheduling.PodGroupTopologySpreadConstraint{Type: scheduling.PodGroupTopologySpreadChildGroups, Key: key, MaxGroupsPerDomain: ptr.To[int32](1)}
 }
 
-func withConstraints(topologyKey string, distribution ...scheduling.TopologyDistributionConstraint) *scheduling.CompositePodGroup {
+func withConstraints(topologyKey string, topologySpread ...scheduling.PodGroupTopologySpreadConstraint) *scheduling.CompositePodGroup {
 	result := cpg.DeepCopy()
 	result.Spec.SchedulingConstraints = &scheduling.CompositePodGroupSchedulingConstraints{
-		Topology:     []scheduling.TopologyConstraint{{Key: topologyKey}},
-		Distribution: distribution,
+		Topology:       []scheduling.TopologyConstraint{{Key: topologyKey}},
+		TopologySpread: topologySpread,
 	}
 	return result
 }
 
-func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
+func TestDropDisabledPodGroupTopologySpreadFields(t *testing.T) {
 	ctx := genericapirequest.NewDefaultContext()
 	tests := map[string]struct {
 		gate     bool
@@ -55,7 +55,7 @@ func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 			obj:      withConstraints("zone", childLimit("rack")),
 			expected: withConstraints("zone", childLimit("rack")),
 		},
-		"gate off: distribution dropped on create, topology kept": {
+		"gate off: topologySpread dropped on create, topology kept": {
 			obj:      withConstraints("zone", childLimit("rack")),
 			expected: withConstraints("zone"),
 		},
@@ -76,7 +76,7 @@ func TestDropDisabledPodGroupTopologyDistributionFields(t *testing.T) {
 				features.GenericWorkload:                 true,
 				features.CompositePodGroup:               true,
 				features.TopologyAwareWorkloadScheduling: true,
-				features.PodGroupTopologyDistribution:    tc.gate,
+				features.PodGroupTopologySpread:          tc.gate,
 			})
 			obj := tc.obj.DeepCopy()
 			strategy := NewStrategy()

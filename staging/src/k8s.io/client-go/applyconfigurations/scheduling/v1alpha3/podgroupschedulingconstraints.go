@@ -26,11 +26,11 @@ type PodGroupSchedulingConstraintsApplyConfiguration struct {
 	// topology defines the topology constraints for the pod group.
 	// Currently only a single topology constraint can be specified. This may change in the future.
 	Topology []TopologyConstraintApplyConfiguration `json:"topology,omitempty"`
-	// distribution limits how many groups or pods are placed in the same topology domain.
+	// topologySpread limits how many groups or pods are placed in the same topology domain.
 	// At most one constraint of each type can be specified. A PodGroup accepts the types
 	// PeerGroups and Pods.
-	// This field is only available when the PodGroupTopologyDistribution feature gate is enabled.
-	Distribution []TopologyDistributionConstraintApplyConfiguration `json:"distribution,omitempty"`
+	// This field is only available when the PodGroupTopologySpread feature gate is enabled.
+	TopologySpread []PodGroupTopologySpreadConstraintApplyConfiguration `json:"topologySpread,omitempty"`
 }
 
 // PodGroupSchedulingConstraintsApplyConfiguration constructs a declarative configuration of the PodGroupSchedulingConstraints type for use with
@@ -52,15 +52,15 @@ func (b *PodGroupSchedulingConstraintsApplyConfiguration) WithTopology(values ..
 	return b
 }
 
-// WithDistribution adds the given value to the Distribution field in the declarative configuration
+// WithTopologySpread adds the given value to the TopologySpread field in the declarative configuration
 // and returns the receiver, so that objects can be build by chaining "With" function invocations.
-// If called multiple times, values provided by each call will be appended to the Distribution field.
-func (b *PodGroupSchedulingConstraintsApplyConfiguration) WithDistribution(values ...*TopologyDistributionConstraintApplyConfiguration) *PodGroupSchedulingConstraintsApplyConfiguration {
+// If called multiple times, values provided by each call will be appended to the TopologySpread field.
+func (b *PodGroupSchedulingConstraintsApplyConfiguration) WithTopologySpread(values ...*PodGroupTopologySpreadConstraintApplyConfiguration) *PodGroupSchedulingConstraintsApplyConfiguration {
 	for i := range values {
 		if values[i] == nil {
-			panic("nil value passed to WithDistribution")
+			panic("nil value passed to WithTopologySpread")
 		}
-		b.Distribution = append(b.Distribution, *values[i])
+		b.TopologySpread = append(b.TopologySpread, *values[i])
 	}
 	return b
 }

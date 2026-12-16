@@ -46,7 +46,7 @@ func TestPeerLimitDeletedChildIsPartOfItsTree(t *testing.T) {
 		features.CompositePodGroup:               true,
 		features.GenericWorkload:                 true,
 		features.TopologyAwareWorkloadScheduling: true,
-		features.PodGroupTopologyDistribution:    true,
+		features.PodGroupTopologySpread:          true,
 	})
 	testCtx := schedulerutils.InitTestSchedulerWithNS(t, "pg-peers-detached-child",
 		scheduler.WithPodMaxBackoffSeconds(0),
@@ -61,7 +61,7 @@ func TestPeerLimitDeletedChildIsPartOfItsTree(t *testing.T) {
 		}},
 		{
 			Name:                    "Create the tree, exclusive against groups labeled x",
-			CreateCompositePodGroup: withCompositeDistribution(makeBasicCompositePodGroup("tree", "", ""), peerLimit("rack", 1, "x")),
+			CreateCompositePodGroup: withCompositeTopologySpread(makeBasicCompositePodGroup("tree", "", ""), peerLimit("rack", 1, "x")),
 		},
 		{Name: "Create child leaf-old of the tree", CreatePodGroup: makeGangPodGroupWithParent("leaf-old", "tree", "", 1)},
 		{Name: "Create the pod of leaf-old", CreatePods: []*v1.Pod{makePod("old-0", "leaf-old")}},
@@ -101,7 +101,7 @@ func TestPeerLimitDeletedChildIsPartOfItsTree(t *testing.T) {
 			Name:              "Verify leaf-new is in the rack of the tree: the deleted child does not count against its own tree",
 			VerifyAssignments: &stepsframework.VerifyAssignments{Pods: []string{"new-0"}, Nodes: sets.New(treeNode)},
 		},
-		{Name: "Create group outside, exclusive against groups labeled x", CreatePodGroup: withDistribution(rootGang("outside", "", 1), peerLimit("rack", 1, "x"))},
+		{Name: "Create group outside, exclusive against groups labeled x", CreatePodGroup: withTopologySpread(rootGang("outside", "", 1), peerLimit("rack", 1, "x"))},
 		{Name: "Create the pod of outside", CreatePods: []*v1.Pod{makePod("out-0", "outside")}},
 		{Name: "Verify outside is scheduled", WaitForPodsScheduled: []string{"out-0"}},
 		{

@@ -45,7 +45,9 @@ spec:
     resourceClaimName: resourceClaimNameValue
     resourceClaimTemplateName: resourceClaimTemplateNameValue
   schedulingConstraints:
-    distribution:
+    topology:
+    - key: keyValue
+    topologySpread:
     - groupSelector:
         matchExpressions:
         - key: keyValue
@@ -58,8 +60,6 @@ spec:
       maxGroupsPerDomain: 2
       maxPodsPerDomain: 3
       type: typeValue
-    topology:
-    - key: keyValue
   schedulingPolicy:
     basic: {}
     gang:
