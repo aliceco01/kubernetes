@@ -1774,6 +1774,11 @@ func (f *frameworkImpl) normalizeScores(ctx context.Context, state fwk.CycleStat
 	if err := errCh.Receive(); err != nil {
 		return fwk.AsStatus(fmt.Errorf("applying score defaultWeights on Score plugins: %w", err))
 	}
+	// Parallelizer stops handing out work once ctx is done without reporting it,
+	// which leaves entries of scores unset.
+	if err := ctx.Err(); err != nil {
+		return fwk.AsStatus(fmt.Errorf("running Score plugins: %w", err))
+	}
 
 	return nil
 }

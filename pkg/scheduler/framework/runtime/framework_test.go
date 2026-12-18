@@ -2251,6 +2251,8 @@ func TestRunScorePlugins(t *testing.T) {
 		pluginConfigs  []config.PluginConfig
 		want           []fwk.NodePluginScores
 		skippedPlugins sets.Set[string]
+		// If canceledContext is true, RunScorePlugins runs with a canceled context.
+		canceledContext bool
 		// If err is true, we expect RunScorePlugin to fail.
 		err bool
 	}{
@@ -2269,6 +2271,20 @@ func TestRunScorePlugins(t *testing.T) {
 					Scores:    []fwk.PluginScore{},
 				},
 			},
+		},
+		{
+			name:    "canceled context",
+			plugins: buildScoreConfigDefaultWeights(scorePlugin1),
+			pluginConfigs: []config.PluginConfig{
+				{
+					Name: scorePlugin1,
+					Args: &runtime.Unknown{
+						Raw: []byte(`{ "scoreRes": 1 }`),
+					},
+				},
+			},
+			canceledContext: true,
+			err:             true,
 		},
 		{
 			name:    "single Score plugin",
@@ -2713,6 +2729,10 @@ func TestRunScorePlugins(t *testing.T) {
 
 			state := framework.NewCycleState()
 			state.SetSkipScorePlugins(tt.skippedPlugins)
+			if tt.canceledContext {
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			}
 			res, status := f.RunScorePlugins(ctx, state, pod, BuildNodeInfos(nodes))
 
 			if tt.err {
@@ -2875,14 +2895,32 @@ func TestRunRawScorePlugins(t *testing.T) {
 
 func TestNormalizeScores(t *testing.T) {
 	tests := []struct {
-		name          string
-		plugins       *config.Plugins
-		pluginConfigs []config.PluginConfig
-		skippedPlugin string
-		inputScores   []fwk.NodePluginScores
-		want          []fwk.NodePluginScores
-		err           bool
+		name            string
+		plugins         *config.Plugins
+		pluginConfigs   []config.PluginConfig
+		skippedPlugin   string
+		canceledContext bool
+		inputScores     []fwk.NodePluginScores
+		want            []fwk.NodePluginScores
+		err             bool
 	}{
+		{
+			name:            "canceled context",
+			plugins:         buildScoreConfigDefaultWeights(scorePlugin1),
+			canceledContext: true,
+			inputScores: []fwk.NodePluginScores{
+				{
+					Name: nodeName,
+					RawScores: []fwk.PluginScore{
+						{
+							Name:  scorePlugin1,
+							Score: 5,
+						},
+					},
+				},
+			},
+			err: true,
+		},
 		{
 			name:    "single plugin without NormalizeScore",
 			plugins: buildScoreConfigDefaultWeights(scorePlugin1),
@@ -3198,6 +3236,10 @@ func TestNormalizeScores(t *testing.T) {
 				state.SetSkipScorePlugins(sets.New(tt.skippedPlugin))
 			}
 
+			if tt.canceledContext {
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			}
 			scores := tt.inputScores
 			status := f.NormalizeScores(ctx, state, pod, scores)
 
